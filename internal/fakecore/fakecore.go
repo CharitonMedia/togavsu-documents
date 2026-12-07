@@ -1075,7 +1075,11 @@ func (c *Core) fileRoute(q *req, method, path string) (int, any, []byte, error) 
 			var cat *string
 			_ = json.Unmarshal(v, &cat)
 			if cat != nil {
-				if _, ok := c.Categories[*cat]; !ok {
+				found := false
+				for _, key := range c.Categories {
+					found = found || key == *cat
+				}
+				if !found {
 					return 0, nil, nil, errf(http.StatusUnprocessableEntity, "validation_failed", "unknown category")
 				}
 			}

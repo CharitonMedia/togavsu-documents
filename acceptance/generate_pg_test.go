@@ -52,8 +52,8 @@ func TestMODDOC11Tokens(t *testing.T) {
 		"matter_county": "Testcounty", "matter_client_position": "Petitioner",
 		"client_full_name": "Avery Sample", "client_first_name": "Avery", "client_last_name": "Sample",
 		"client_address_line_1": "1 Test Way", "client_address_line_2": "Apt 2", "client_city": "Testville", "client_state": "MO", "client_zip": "65001",
-		"opposing_party_full_name": "Riley Placeholder", "served_party_name": "Riley Placeholder", "served_party_address": "5 Other St, Testville, MO 65002",
-		"firm_name": "Example Law LLC", "firm_address": "100 Main St, Testville, MO 65000", "firm_phone": "555-0100", "firm_email": "office@example.test",
+		"opposing_party_full_name": "Riley Placeholder", "opposing_party_role": "opposing party", "served_party_name": "Riley Placeholder", "served_party_address": "5 Other St, Testville, MO 65002",
+		"firm_name": "Example Law LLC", "firm_address": "100 Main St, Testville, MO 65000", "firm_phone": "+12025550100", "firm_email": "office@example.test",
 		"firm_website": "https://example.test", "attorney_name": w.AttorneyName, "attorney_last_name": w.AttorneyLast, "attorney_bar_number": "00001",
 		"attorney_bar_state": "MO", "attorney_signature_line": "/s/ " + w.AttorneyName, "attorney_courtesy_name": "Ms. " + w.AttorneyLast,
 		"attorney_for_role": "Attorney for Petitioner", "document_title": "Motion to withdraw",
@@ -237,7 +237,7 @@ func TestMODDOC22CategoryHint(t *testing.T) {
 	k := installed(t)
 	k.needsGeneration()
 	w := k.world()
-	cat := k.id(k.Admin.Must(http.StatusCreated, "POST", "/api/v1/doc-tender/categories", map[string]any{"key": "petitions", "description": "Petitions", "tier": "primary", "folder_name": "Pleadings"}))
+	cat := k.id(k.Admin.Must(http.StatusCreated, "POST", "/api/v1/doc-tender/categories", map[string]any{"key": "petitions", "description": "Petitions", "tier": "standard", "folder_name": "Pleadings"}))
 	tm := k.template(coretest.Attorney, "Petition", docx(para("{{matter_name}}")), map[string]string{"category_id": cat})
 	var run documents.Run
 	k.decode(k.want(k.generate(coretest.Attorney, w.Matter, map[string]any{"template_id": tm.ID}), http.StatusCreated), &run)
@@ -245,8 +245,13 @@ func TestMODDOC22CategoryHint(t *testing.T) {
 		CategoryID *string `json:"category_id"`
 	}
 	k.coreJSON(coretest.Attorney, "/api/v1/files/"+run.FileIDs[0], &f)
-	if f.CategoryID == nil || *f.CategoryID != cat {
+	if f.CategoryID == nil || *f.CategoryID != "petitions" {
 		t.Fatalf("category %v", f.CategoryID)
+	}
+	// Category-filtered ZIPs translate the same saved record ID to the file key.
+	zip := k.want(k.zip(coretest.Attorney, w.Matter, map[string]any{"category_id": cat}), http.StatusOK)
+	if len(zipParts([]byte(zip.Body))) != 1 {
+		t.Fatal("the category-filtered ZIP did not contain exactly the hinted draft")
 	}
 	// Doc Tender keeping it (the person-set rule) needs Doc Tender to run in the test.
 	k.needs("CORE-29 Doc Tender run")

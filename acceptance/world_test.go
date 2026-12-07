@@ -30,7 +30,7 @@ func (k *kit) id(r coretest.Resp) string {
 func (k *kit) world() world {
 	k.t.Helper()
 	a := k.Admin
-	w := world{Firm: map[string]string{"firm.name": "Example Law LLC", "firm.address": "100 Main St, Testville, MO 65000", "firm.phone": "555-0100",
+	w := world{Firm: map[string]string{"firm.name": "Example Law LLC", "firm.address": "100 Main St, Testville, MO 65000", "firm.phone": "+12025550100",
 		"firm.email": "office@example.test", "firm.website": "https://example.test", "firm.time_zone": "America/Chicago"},
 		AttorneyName: k.Attorney.Name, AttorneyLast: "Attorney"}
 	for key, v := range w.Firm {
@@ -53,7 +53,7 @@ func (k *kit) world() world {
 	w.ServedAddrID = k.id(a.Must(http.StatusCreated, "POST", "/api/v1/contact-addresses", map[string]any{"contact_id": w.Riley, "label": "Home", "primary": true,
 		"line1": "5 Other St", "city": "Testville", "region": "MO", "postal_code": "65002"}))
 	w.RileyParty = k.id(a.Must(http.StatusCreated, "POST", "/api/v1/matter-parties", map[string]any{"matter_id": w.Matter, "contact_id": w.Riley,
-		"role": "opposing_party", "primary": true, "service_address_id": w.ServedAddrID}))
+		"role": "opposing party", "primary": true, "service_address_id": w.ServedAddrID}))
 	return w
 }
 

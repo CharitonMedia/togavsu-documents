@@ -32,19 +32,31 @@ func TestMODDOC35Events(t *testing.T) {
 	k := installed(t)
 	secret := k.Last(documents.ID).Secrets["togavsu_webhook_secret"]
 	f := k.file(coretest.Attorney, k.Open, "Letter.docx", []byte("letter"), nil)
+	hidden := k.file(coretest.Attorney, k.Open, "Strategy.docx", []byte("strategy"), map[string]any{"attorney_only": true})
 	k.DeliverEvents()
 	base := k.moduleCount(`SELECT count(*) FROM received_events`)
 
-	// A real file.updated from the core.
-	k.Attorney.Must(http.StatusOK, "PATCH", "/api/v1/files/"+f, map[string]any{"attorney_only": true})
+	// File events follow the module service principal's current visibility. An
+	// attorney-only file must not expose its identifier in a webhook.
+	k.Attorney.Must(http.StatusOK, "POST", "/api/v1/files/"+hidden+"/rename", map[string]any{"name": "Private strategy.docx"})
+	if sent := k.DeliverEvents(); sent != 0 {
+		t.Fatalf("delivered %d events for an attorney-only file", sent)
+	}
+	if n := k.moduleCount(`SELECT count(*) FROM received_events`); n != base {
+		t.Fatal("an attorney-only file event reached the module")
+	}
+	// A readable file.updated is still delivered and verified.
+	k.Attorney.Must(http.StatusOK, "PATCH", "/api/v1/files/"+f, map[string]any{"shared_with_client": true})
 	if sent := k.DeliverEvents(); sent == 0 {
 		t.Fatal("the core delivered no event")
 	}
-	if n := k.moduleCount(`SELECT count(*) FROM received_events WHERE action = 'file.updated' AND record_id = $1`, f); n != 1 {
-		t.Fatalf("%d file.updated rows after the core's delivery", n)
+	// Every readable update in the core's event stream must be received once.
+	expected := k.Count(`SELECT count(*) FROM core.events WHERE action = 'file.updated' AND record_id = $1`, f)
+	if n := k.moduleCount(`SELECT count(*) FROM received_events WHERE action = 'file.updated' AND record_id = $1`, f); n != expected {
+		t.Fatalf("%d file.updated rows, want the core's %d events", n, expected)
 	}
 	var id string
-	if err := k.ModuleDB(documents.ID).QueryRow(`SELECT event_id FROM received_events WHERE record_id = $1`, f).Scan(&id); err != nil {
+	if err := k.ModuleDB(documents.ID).QueryRow(`SELECT event_id FROM received_events WHERE record_id = $1 ORDER BY event_id DESC LIMIT 1`, f).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	total := k.moduleCount(`SELECT count(*) FROM received_events`)
@@ -75,7 +87,7 @@ func TestMODDOC35Events(t *testing.T) {
 	var run documents.Run
 	k.decode(k.want(k.generate(coretest.Attorney, k.Open, map[string]any{"template_id": tm.ID}), http.StatusCreated), &run)
 	k.DeliverEvents()
-	k.Attorney.Must(http.StatusOK, "PATCH", "/api/v1/files/"+run.FileIDs[0], map[string]any{"attorney_only": true})
+	k.Attorney.Must(http.StatusOK, "PATCH", "/api/v1/files/"+run.FileIDs[0], map[string]any{"shared_with_client": true})
 	k.DeliverEvents()
 	if n := k.moduleCount(`SELECT count(*) FROM generated_files WHERE file_id = $1 AND status_cache = 'stale'`, run.FileIDs[0]); n != 1 {
 		t.Fatal("file.updated did not mark the cache")

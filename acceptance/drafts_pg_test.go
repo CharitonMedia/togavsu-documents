@@ -37,21 +37,21 @@ func TestMODDOC26WalledPages(t *testing.T) {
 	}
 	tok := k.ctx(coretest.Staff, "")
 	for _, p := range matterPages {
-		if r := k.doTok(k.Staff, tok, "GET", p+"?matter_id="+k.Walled, nil); r.Code != http.StatusNotFound {
+		if r := k.doTok(tok, "GET", p+"?matter_id="+k.Walled, nil); r.Code != http.StatusNotFound {
 			t.Errorf("%s on the walled matter: %d", p, r.Code)
 		}
 	}
 	for _, p := range []string{"/api/matters/" + k.Walled + "/pickers", "/api/matters/" + k.Walled + "/runs", "/api/matters/" + k.Walled + "/zips"} {
-		if r := k.doTok(k.Staff, tok, "GET", p, nil); r.Code != http.StatusNotFound {
+		if r := k.doTok(tok, "GET", p, nil); r.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", p, r.Code)
 		}
 	}
-	if r := k.doTok(k.Staff, tok, "POST", "/api/matters/"+k.Walled+"/generate", map[string]any{"template_id": "00000000-0000-7000-8000-000000000000"}); r.Code != http.StatusNotFound {
+	if r := k.doTok(tok, "POST", "/api/matters/"+k.Walled+"/generate", map[string]any{"template_id": "00000000-0000-7000-8000-000000000000"}); r.Code != http.StatusNotFound {
 		t.Errorf("generate on the walled matter: %d", r.Code)
 	}
 	// The attorney inside the wall reaches the same pages.
 	att := k.ctx(coretest.Attorney, k.Walled)
-	if r := k.doTok(k.Attorney, att, "GET", "/matter/versions?matter_id="+k.Walled, nil); r.Code != http.StatusOK {
+	if r := k.doTok(att, "GET", "/matter/versions?matter_id="+k.Walled, nil); r.Code != http.StatusOK {
 		t.Errorf("attorney on the walled matter: %d %s", r.Code, r.Body)
 	}
 
@@ -67,7 +67,7 @@ func TestMODDOC26WalledPages(t *testing.T) {
 	if w := k.want(k.do(coretest.Staff, "GET", "/widget/drafts", "", nil), http.StatusOK); strings.Contains(w.Body, walled.FileIDs[0]) {
 		t.Fatal("the widget shows the walled draft")
 	}
-	if r := k.doTok(k.Staff, tok, "POST", "/api/drafts/"+walled.FileIDs[0]+"/status", map[string]string{"status": "final"}); r.Code != http.StatusNotFound {
+	if r := k.doTok(tok, "POST", "/api/drafts/"+walled.FileIDs[0]+"/status", map[string]string{"status": "final"}); r.Code != http.StatusNotFound {
 		t.Errorf("status write on the walled draft: %d", r.Code)
 	}
 }

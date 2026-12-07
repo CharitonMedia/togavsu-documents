@@ -487,7 +487,11 @@ VALUES ($1, $2, $3, $4, $5, 'draft', $6)`, f.ID, run.ID, outs[i].p.T.ID, outs[i]
 			s.c.Log.Printf("documents: run %s: mark draft on %s: %v", run.ID, id, err)
 		}
 		if t := outs[i].p.T; t.CategoryID != "" && g.DocTender {
-			if err := s.call(ctx, http.MethodPatch, "/api/v1/files/"+url.PathEscape(id), v.Token, map[string]any{"category_id": t.CategoryID}, nil); err != nil {
+			key, err := s.categoryKey(ctx, v.Token, t.CategoryID)
+			if err == nil {
+				err = s.call(ctx, http.MethodPatch, "/api/v1/files/"+url.PathEscape(id), v.Token, map[string]any{"category_id": key}, nil)
+			}
+			if err != nil {
 				s.c.Log.Printf("documents: run %s: category hint on %s: %v", run.ID, id, err)
 			}
 		}
