@@ -68,7 +68,7 @@ func isKnown(name string, defs map[string]bool) bool {
 // Role keys the resolver reads.
 const (
 	roleClient   = "client"
-	roleOpposing = "opposing_party"
+	roleOpposing = "opposing party"
 )
 
 // longDate is "November 12, 2026".
@@ -245,10 +245,11 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 		set("client_zip", addr.PostalCode)
 	}
 
-	// Opposing party: the primary party with role opposing_party, else the first.
+	// Opposing party: prefer the primary matching party, else the first. The core
+	// defaults to "opposing party"; older installs may retain "opposing_party".
 	var opp *coreParty
 	for i := range parties {
-		if parties[i].Role != roleOpposing {
+		if parties[i].Role != roleOpposing && parties[i].Role != "opposing_party" {
 			continue
 		}
 		if opp == nil || (parties[i].Primary && !opp.Primary) {
@@ -267,7 +268,7 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 			return nil, err
 		}
 		for _, pr := range roles {
-			if pr.Key == roleOpposing {
+			if pr.Key == opp.Role {
 				set("opposing_party_role", pr.Label)
 			}
 		}

@@ -1,7 +1,6 @@
 package acceptance
 
 import (
-	"io"
 	"net/http"
 	"sort"
 	"strings"
@@ -139,19 +138,17 @@ func TestMODDOC28to32Zip(t *testing.T) {
 		}
 	}
 
-	// 32: the test cuts the stream mid-zip: the manifest is interrupted, no summary event.
+	// 32: interrupt the real core archive body deterministically while the module
+	// copies it. A downstream close can happen after a tiny ZIP is fully buffered.
 	events := k.Count(`SELECT count(*) FROM core.events WHERE action = 'documents.bulk_downloaded'`)
-	tok := k.ctx(coretest.Staff, z.matter)
-	req, _ := http.NewRequest("POST", k.URL+at("/api/matters/"+z.matter+"/zip", tok), strings.NewReader(`{"quarantine":"leave_out"}`))
-	req.Header.Set("Content-Type", "application/json")
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
+	k.cutArchive.Store(true)
+	cut := k.want(k.zip(coretest.Staff, z.matter, map[string]any{"quarantine": "leave_out"}), http.StatusOK)
+	k.cutArchive.Store(false)
+	if len(cut.Body) != 64 {
+		t.Fatalf("cut stream delivered %d bytes, want 64", len(cut.Body))
 	}
-	_, _ = io.CopyN(io.Discard, res.Body, 64)
-	res.Body.Close()
-	if b := k.lastBulk(coretest.Staff, z.matter); b.Status != "interrupted" {
-		t.Fatalf("cut manifest %s", b.Status)
+	if b := k.lastBulk(coretest.Staff, z.matter); b.Status != "interrupted" || b.ByteCount != 64 {
+		t.Fatalf("cut manifest %+v", b)
 	}
 	if k.Count(`SELECT count(*) FROM core.events WHERE action = 'documents.bulk_downloaded'`) != events {
 		t.Fatal("a cut zip wrote a summary event")

@@ -66,7 +66,7 @@ func TestMODDOC38NoAccess(t *testing.T) {
 	var doc struct {
 		Paths map[string]map[string]any `json:"paths"`
 	}
-	k.decode(k.want(k.doTok(k.Admin, "", "GET", "/api/openapi.json", nil), http.StatusOK), &doc)
+	k.decode(k.want(k.doTok("", "GET", "/api/openapi.json", nil), http.StatusOK), &doc)
 	pages := append([]string{"/templates", "/templates/new", "/drafts", "/widget/drafts", "/quick/new", "/search", "/attorneys", "/release"}, matterPages...)
 	const zero = "00000000-0000-7000-8000-000000000000"
 	for _, who := range []string{coretest.Accountant, coretest.ClientRole} {
@@ -91,7 +91,7 @@ func TestMODDOC38NoAccess(t *testing.T) {
 		}
 		checked := 0
 		for _, p := range pages {
-			if r := k.doTok(u, tok, "GET", p+"?matter_id="+k.Open, nil); r.Code != http.StatusNotFound {
+			if r := k.doTok(tok, "GET", p+"?matter_id="+k.Open, nil); r.Code != http.StatusNotFound {
 				t.Errorf("%s: GET %s %d", who, p, r.Code)
 			}
 		}
@@ -105,7 +105,7 @@ func TestMODDOC38NoAccess(t *testing.T) {
 				if method != "get" {
 					body = map[string]any{}
 				}
-				if r := k.doTok(u, tok, strings.ToUpper(method), p, body); r.Code != http.StatusNotFound {
+				if r := k.doTok(tok, strings.ToUpper(method), p, body); r.Code != http.StatusNotFound {
 					t.Errorf("%s: %s %s %d", who, strings.ToUpper(method), p, r.Code)
 				}
 				checked++

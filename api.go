@@ -296,6 +296,21 @@ type docCategory struct {
 	Active bool   `json:"active"`
 }
 
+// categoryKey translates a category record selected by the UI to the key the core
+// file APIs use in category_id. Keep the record ID in the module's saved settings.
+func (s *Server) categoryKey(ctx context.Context, tok, id string) (string, error) {
+	cats, err := listAll[docCategory](ctx, s, "/api/v1/doc-tender/categories", nil, tok)
+	if err != nil {
+		return "", err
+	}
+	for _, cat := range cats {
+		if cat.ID == id {
+			return cat.Key, nil
+		}
+	}
+	return "", unprocessable("the category is not a Doc Tender category", map[string]any{"field": "category_id"})
+}
+
 type dtStatus struct {
 	Status string `json:"status"`
 	Label  string `json:"label"`

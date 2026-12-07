@@ -250,12 +250,12 @@ func TestPGDocumentsCategoryHint(t *testing.T) {
 	var run Run
 	r.json(t, &run)
 	f, _ := e.core.File(run.FileIDs[0])
-	if f.CategoryID == nil || *f.CategoryID != cat {
+	if f.CategoryID == nil || *f.CategoryID != "pleadings" {
 		t.Fatalf("category: %v", f.CategoryID)
 	}
-	e.core.DocTenderProcess(f.ID, other)
+	e.core.DocTenderProcess(f.ID, "correspondence")
 	f, _ = e.core.File(f.ID)
-	if *f.CategoryID != cat {
+	if *f.CategoryID != "pleadings" {
 		t.Fatal("Doc Tender replaced the hinted category")
 	}
 }

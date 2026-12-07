@@ -226,8 +226,14 @@ func (s *Server) zipPlan(ctx context.Context, v viewer, m coreMatter, in zipInpu
 	if in.Scope == "folder" {
 		q.Set("folder_id", in.FolderID)
 	}
+	category := ""
 	if in.CategoryID != "" {
-		q.Set("category_id", in.CategoryID)
+		var err error
+		category, err = s.categoryKey(ctx, v.Token, in.CategoryID)
+		if err != nil {
+			return nil, "", err
+		}
+		q.Set("category_id", category)
 	}
 	files, err := listAll[coreFile](ctx, s, "/api/v1/files", q, v.Token)
 	if err != nil {
@@ -263,7 +269,7 @@ func (s *Server) zipPlan(ctx context.Context, v viewer, m coreMatter, in zipInpu
 		if in.Status != "" && f.status() != in.Status {
 			continue
 		}
-		if in.CategoryID != "" && (f.CategoryID == nil || *f.CategoryID != in.CategoryID) {
+		if category != "" && (f.CategoryID == nil || *f.CategoryID != category) {
 			continue
 		}
 		zf := zipFile{File: f}

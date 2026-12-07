@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"mime/multipart"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	documents "github.com/CharitonMedia/togavsu-documents"
@@ -32,11 +34,12 @@ import (
 
 type kit struct {
 	*coretest.Core
-	t      *testing.T
-	logs   *syncBuffer
-	api    map[string]any
-	signed []byte
-	priv   ed25519.PrivateKey
+	t          *testing.T
+	logs       *syncBuffer
+	api        map[string]any
+	signed     []byte
+	priv       ed25519.PrivateKey
+	cutArchive atomic.Bool
 }
 
 type syncBuffer struct {
@@ -68,8 +71,9 @@ func newKit(t *testing.T) *kit {
 		}
 	})
 	c.Serve(documents.ID, func(m coretest.Module) http.Handler {
+		client := &http.Client{Transport: archiveTransport{k: k}}
 		return documents.New(documents.Config{Core: m.CoreURL, Token: m.Token, WebhookSecret: m.WebhookSecret, DB: m.DB,
-			SkewSeconds: 300, Log: log.New(k.logs, "", 0)}).Handler()
+			HTTP: client, SkewSeconds: 300, Log: log.New(k.logs, "", 0)}).Handler()
 	})
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
@@ -89,6 +93,35 @@ func newKit(t *testing.T) *kit {
 		t.Fatal(err)
 	}
 	return k
+}
+
+// archiveTransport keeps real core requests and can interrupt an archive after its
+// first bytes. Closing a tiny ZIP downstream is too late to reliably interrupt it.
+type archiveTransport struct{ k *kit }
+
+func (t archiveTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	res, err := http.DefaultTransport.RoundTrip(r)
+	if err == nil && res.StatusCode == http.StatusOK && r.URL.Path == "/api/v1/file-archives" && t.k.cutArchive.Load() {
+		res.Body = &cutArchiveBody{ReadCloser: res.Body, remaining: 64}
+	}
+	return res, err
+}
+
+type cutArchiveBody struct {
+	io.ReadCloser
+	remaining int
+}
+
+func (b *cutArchiveBody) Read(p []byte) (int, error) {
+	if b.remaining == 0 {
+		return 0, io.ErrUnexpectedEOF
+	}
+	if len(p) > b.remaining {
+		p = p[:b.remaining]
+	}
+	n, err := b.ReadCloser.Read(p)
+	b.remaining -= n
+	return n, err
 }
 
 // installed is newKit with the module installed and every permission approved.
@@ -243,15 +276,18 @@ func at(path, tok string) string {
 
 // do calls the module's page or endpoint at path as who, the way the core's frame does:
 // the request goes to the core's /m/documents/ route with the context token on the URL.
+// Like the opaque sandbox, these requests carry only the context credential,
+// without the parent page's cookies or ordinary session CSRF token.
 // body is nil, JSON, url.Values or *form.
 func (k *kit) do(who, method, path, matter string, body any) coretest.Resp {
 	k.t.Helper()
-	return k.doTok(k.As(who), k.ctx(who, matter), method, path, body)
+	return k.doTok(k.ctx(who, matter), method, path, body)
 }
 
-func (k *kit) doTok(u *coretest.User, tok, method, path string, body any) coretest.Resp {
+func (k *kit) doTok(tok, method, path string, body any) coretest.Resp {
 	k.t.Helper()
 	p := at(path, tok)
+	frame := k.NewClient()
 	if f, ok := body.(*form); ok {
 		var buf bytes.Buffer
 		w := multipart.NewWriter(&buf)
@@ -263,9 +299,9 @@ func (k *kit) doTok(u *coretest.User, tok, method, path string, body any) corete
 			_, _ = fw.Write(f.data)
 		}
 		_ = w.Close()
-		return u.Raw(method, p, buf.Bytes(), "Content-Type", w.FormDataContentType(), "X-CSRF-Token", u.CSRF)
+		return frame.Raw(method, p, buf.Bytes(), "Content-Type", w.FormDataContentType())
 	}
-	return u.Do(method, p, body)
+	return frame.Do(method, p, body)
 }
 
 // want fails the test unless r has status code.
