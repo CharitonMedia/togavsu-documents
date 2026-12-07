@@ -1,5 +1,7 @@
 # Togavsu Documents and templates
 
+This module connects only to the Togavsu core and makes no direct connections to outside services.
+
 A Togavsu module: the firm's template library, token-filled drafts and whole document
 packages on a matter, matter zips, and version notes, compare and copy on top of the
 core's file versions. The spec is [docs/SPEC.md](docs/SPEC.md) (from the core repo's
