@@ -63,7 +63,10 @@ func TestMODDOC33VersionTools(t *testing.T) {
 	}
 
 	// Compare of two versions with Markdown copies needs Markdown renditions in the test.
-	k.needs("CORE-29 rendition stand-in")
+	// Compare of two versions with Markdown copies marks one added and one removed line
+	// for a one-line change.
+	k.markdown(f, 1, "# Motion\n\nThe first line.\n\nKept line.\n")
+	k.markdown(f, 2, "# Motion\n\nThe changed line.\n\nKept line.\n")
 	k.decode(k.want(k.do(coretest.Staff, "GET", "/api/files/"+f+"/compare?a=1&b=2", "", nil), http.StatusOK), &c)
 	var add, del int
 	for _, l := range c.Lines {

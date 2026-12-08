@@ -97,10 +97,11 @@ func (d *docx) bytes() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-var headerFooter = regexp.MustCompile(`^word/(header|footer)[0-9]*\.xml$`)
+var headerFooter = regexp.MustCompile(`^word/(header[0-9]*|footer[0-9]*|footnotes|endnotes)\.xml$`)
 
-// textParts are the parts tokens resolve in: the main body (with its tables), headers
-// and footers.
+// textParts are the parts tokens resolve in: the main body (with its tables), headers,
+// footers, footnotes and endnotes. A template's footnote is part of the filed document,
+// so a token there resolves, and is checked, like any other: nothing ships unresolved.
 func (d *docx) textParts() []string {
 	out := []string{documentPart}
 	var hf []string

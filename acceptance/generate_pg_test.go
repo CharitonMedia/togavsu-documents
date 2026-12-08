@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -228,8 +229,29 @@ func TestMODDOC21PDF(t *testing.T) {
 	if n := k.Count(`SELECT count(*) FROM core.file_links WHERE from_file_id = $1 AND to_file_id = $2 AND kind = 'conversion_of'`, run.PDFFileIDs[0], run.FileIDs[0]); n != 1 {
 		t.Fatal("no conversion_of link")
 	}
-	// The failure half needs a converter the test can make fail.
-	k.needs("CORE-29 converter stand-in")
+	// The failure half: the converter fails, the DOCX stays, the run is pdf_failed and
+	// shows Retry PDF; Retry PDF then makes the PDF.
+	k.Converter.Fail(errors.New("synthetic converter outage"))
+	var failed documents.Run
+	k.decode(k.want(k.generate(coretest.Attorney, w.Matter, map[string]any{"template_id": tm.ID}), http.StatusCreated), &failed)
+	if failed.Outcome != "pdf_failed" || len(failed.FileIDs) != 1 || len(failed.PDFFileIDs) != 0 {
+		t.Fatalf("failed run %+v", failed)
+	}
+	if n := k.Count(`SELECT count(*) FROM core.files WHERE id = $1 AND trashed_at = 0`, failed.FileIDs[0]); n != 1 {
+		t.Fatal("the DOCX did not stay")
+	}
+	if pg := k.want(k.do(coretest.Attorney, "GET", "/matter?matter_id="+w.Matter, "", nil), http.StatusOK); !strings.Contains(pg.Body, "Retry PDF") {
+		t.Fatalf("no Retry PDF:\n%s", pg.Body)
+	}
+	k.Converter.Fail(nil)
+	var retried documents.Run
+	k.decode(k.want(k.do(coretest.Attorney, "POST", "/api/runs/"+failed.ID+"/retry-pdf", "", nil), http.StatusOK), &retried)
+	if retried.Outcome != "succeeded" || len(retried.PDFFileIDs) != 1 {
+		t.Fatalf("after retry %+v", retried)
+	}
+	if n := k.Count(`SELECT count(*) FROM core.file_links WHERE from_file_id = $1 AND to_file_id = $2 AND kind = 'conversion_of'`, retried.PDFFileIDs[0], failed.FileIDs[0]); n != 1 {
+		t.Fatal("no conversion_of link after retry")
+	}
 }
 
 // MOD-DOC-22: a template's category hint is set on its output and Doc Tender keeps it.
@@ -253,8 +275,14 @@ func TestMODDOC22CategoryHint(t *testing.T) {
 	if len(zipParts([]byte(zip.Body))) != 1 {
 		t.Fatal("the category-filtered ZIP did not contain exactly the hinted draft")
 	}
-	// Doc Tender keeping it (the person-set rule) needs Doc Tender to run in the test.
-	k.needs("CORE-29 Doc Tender run")
+	// Doc Tender runs and proposes another category; it keeps the module's hint (the
+	// person-set rule).
+	k.DocTender.SetCategory("reference")
+	k.RunDocTender()
+	k.coreJSON(coretest.Attorney, "/api/v1/files/"+run.FileIDs[0], &f)
+	if f.CategoryID == nil || *f.CategoryID != "petitions" {
+		t.Fatalf("category after Doc Tender %v", f.CategoryID)
+	}
 }
 
 // MOD-DOC-23: a package whose third template's component holds a picture is refused
