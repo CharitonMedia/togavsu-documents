@@ -465,6 +465,13 @@ func (c *Core) Trash(fileID string) {
 	c.Files[fileID].TrashedAt = &t
 }
 
+// Restore takes a file out of the trash.
+func (c *Core) Restore(fileID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.Files[fileID].TrashedAt = nil
+}
+
 // DocTenderProcess runs Doc Tender's categorizing on a file: it sets category unless a
 // person (or a module) set one, which Doc Tender keeps.
 func (c *Core) DocTenderProcess(fileID, category string) {

@@ -362,3 +362,57 @@ func TestPGDocumentsPagesDraw(t *testing.T) {
 		t.Error("a page template is served as static")
 	}
 }
+
+// A trashed generated file whose file.trashed event never reached the module (the core
+// withholds events about a walled matter, and a down module misses them) still shows on
+// the Release page, so the admin can release it and the core can purge it. A restored
+// draft comes back to the Drafts tab, and Retry PDF follows the live trash state.
+func TestPGDocumentsTrashWithoutEvents(t *testing.T) {
+	e := newEnv(t)
+	tok := e.tok(e.attorney)
+	admin := e.tok(e.admin)
+	tm := e.uploadTemplate(tok, "Letter", makeDOCX(t, para("{{matter_number}}"), nil), nil)
+	r := e.generate(tok, e.matter.ID, map[string]any{"template_id": tm.ID})
+	e.want(r, http.StatusCreated)
+	var run Run
+	r.json(t, &run)
+	fid := run.FileIDs[0]
+
+	// Trashed with no event: the drafts list drops it, and Release lists it.
+	e.core.Trash(fid)
+	if ids := draftIDs(e.drafts(tok, "")); len(ids) != 0 {
+		t.Fatalf("drafts after trash %v", ids)
+	}
+	var held struct{ Data []Held }
+	hr := e.do(http.MethodGet, "/api/release", admin, nil)
+	e.want(hr, 200)
+	hr.json(t, &held)
+	if len(held.Data) != 1 || held.Data[0].FileID != fid {
+		t.Fatalf("release list without an event: %+v", held.Data)
+	}
+
+	// Restored: restoreFile sends file.updated, and the draft is back.
+	e.core.Restore(fid)
+	e.core.Deliver(e.mod.URL, "ev-restore", "file.updated", fid, e.core.Secret)
+	if ids := draftIDs(e.drafts(tok, "")); len(ids) != 1 || ids[0] != fid {
+		t.Fatalf("drafts after restore %v", ids)
+	}
+	if e.count(`SELECT count(*) FROM generated_files WHERE file_id = $1 AND trashed`, fid) != 0 {
+		t.Fatal("the trash flag stayed after restore")
+	}
+	hr = e.do(http.MethodGet, "/api/release", admin, nil)
+	e.want(hr, 200)
+	hr.json(t, &held)
+	if len(held.Data) != 0 {
+		t.Fatalf("release list after restore: %+v", held.Data)
+	}
+
+	// A trash event that arrives, then a restore whose event is withheld: the live read
+	// still brings the draft back.
+	e.core.Trash(fid)
+	e.core.Deliver(e.mod.URL, "ev-trash", "file.trashed", fid, e.core.Secret)
+	e.core.Restore(fid)
+	if ids := draftIDs(e.drafts(tok, "")); len(ids) != 1 {
+		t.Fatalf("drafts after a withheld restore %v", ids)
+	}
+}

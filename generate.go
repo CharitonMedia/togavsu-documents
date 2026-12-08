@@ -588,7 +588,7 @@ func (s *Server) retryPDF(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, unprocessable("PDFs need the editor permission", nil))
 		return
 	}
-	rows, err := s.c.DB.QueryContext(ctx, `SELECT file_id FROM generated_files WHERE run_id = $1 AND pdf_file_id IS NULL AND NOT trashed ORDER BY file_id`, run.ID)
+	rows, err := s.c.DB.QueryContext(ctx, `SELECT file_id FROM generated_files WHERE run_id = $1 AND pdf_file_id IS NULL ORDER BY file_id`, run.ID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -604,7 +604,23 @@ func (s *Server) retryPDF(w http.ResponseWriter, r *http.Request, v viewer) {
 		ids = append(ids, id)
 	}
 	rows.Close()
-	if err := s.makePDFs(ctx, v, &run, ids); err != nil {
+	// The core's live state decides which drafts are in the trash, not the cached flag:
+	// a restored draft gets its PDF, a trashed one is left out.
+	live := ids[:0]
+	for _, id := range ids {
+		f, err := s.getFile(ctx, v.Token, id)
+		if isStatus(err, http.StatusNotFound) || isStatus(err, http.StatusForbidden) {
+			continue
+		}
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if f.TrashedAt == nil {
+			live = append(live, id)
+		}
+	}
+	if err := s.makePDFs(ctx, v, &run, live); err != nil {
 		s.fail(w, r, &inputError{Status: http.StatusBadGateway, Code: "pdf_failed", Msg: "the PDF could not be made; the DOCX drafts are still on the matter"})
 		return
 	}

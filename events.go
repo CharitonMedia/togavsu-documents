@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -125,35 +126,26 @@ func (s *Server) holds(ctx context.Context, q interface {
 	return h, nil
 }
 
-// held lists the trashed files the module holds. The candidates are files the core
-// reported trashed; each is confirmed trashed with getFile as the admin.
+// held lists the trashed files the module holds. The candidates are the trashed files
+// the core lists to the admin, so a file whose file.trashed event never reached the
+// module (the core withholds events about a walled matter, and a module misses events
+// while it is down) still shows; each candidate is kept when a module row points at it.
 func (s *Server) held(ctx context.Context, v viewer) ([]Held, error) {
-	rows, err := s.c.DB.QueryContext(ctx, `SELECT DISTINCT record_id FROM received_events WHERE action = 'file.trashed'`)
+	fs, err := listAll[coreFile](ctx, s, "/api/v1/files", url.Values{"trashed": {"true"}}, v.Token)
 	if err != nil {
 		return nil, err
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	sort.Strings(ids)
+	sort.SliceStable(fs, func(i, j int) bool { return fs[i].ID < fs[j].ID })
 	out := []Held{}
-	for _, id := range ids {
-		h, err := s.holds(ctx, s.c.DB, id)
+	for _, f := range fs {
+		if f.TrashedAt == nil {
+			continue
+		}
+		h, err := s.holds(ctx, s.c.DB, f.ID)
 		if err != nil {
 			return nil, err
 		}
 		if len(h.Kinds) == 0 {
-			continue
-		}
-		f, err := s.getFile(ctx, v.Token, id)
-		if err != nil || f.TrashedAt == nil {
 			continue
 		}
 		h.Name = f.Name
