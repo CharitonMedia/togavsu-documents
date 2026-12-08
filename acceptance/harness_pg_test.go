@@ -204,7 +204,8 @@ func (k *kit) landed(item string) bool {
 	case "CORE-21":
 		return k.field("POST", "/api/v1/file-archives", "entries")
 	}
-	// CORE-09 (the frame bridge) and anything else this suite can't detect yet.
+	// An item this suite can't detect is a mistake in the test, not a skip.
+	k.t.Fatalf("needs: no check for %s", item)
 	return false
 }
 
@@ -391,4 +392,24 @@ func (k *kit) moduleCount(q string, args ...any) int {
 		k.t.Fatalf("%s: %v", q, err)
 	}
 	return n
+}
+
+// markdown seeds a Markdown copy on version number of a file through the core's
+// rendition stand-in, as Doc Tender writes one.
+func (k *kit) markdown(fileID string, number int, body string) {
+	k.t.Helper()
+	var vs struct {
+		Data []struct {
+			ID     string `json:"id"`
+			Number int    `json:"number"`
+		} `json:"data"`
+	}
+	k.coreJSON(coretest.Attorney, "/api/v1/files/"+fileID+"/versions", &vs)
+	for _, v := range vs.Data {
+		if v.Number == number {
+			k.SeedMarkdownRendition(k.Attorney, fileID, v.ID, body)
+			return
+		}
+	}
+	k.t.Fatalf("file %s has no version %d", fileID, number)
 }
