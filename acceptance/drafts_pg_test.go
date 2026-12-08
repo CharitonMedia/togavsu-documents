@@ -111,12 +111,19 @@ func TestMODDOC27WidgetLink(t *testing.T) {
 	if !strings.Contains(wd.Body, "/modules/documents/tabs/drafts?matter_id="+w.Matter) {
 		t.Fatalf("widget link:\n%s", wd.Body)
 	}
-	tab := k.Tab(coretest.Attorney, documents.ID, "drafts", "")
-	_ = tab
 	page := k.want(k.do(coretest.Attorney, "GET", "/drafts?matter_id="+w.Matter, "", nil), http.StatusOK)
 	if !strings.Contains(page.Body, one.FileIDs[0]) || strings.Contains(page.Body, other.FileIDs[0]) {
 		t.Fatalf("drafts tab:\n%s", page.Body)
 	}
-	// Following the link in the frame is the frame bridge's navigate message.
-	k.needs("CORE-09")
+	// Following the link in the frame is the frame bridge's navigate message: the core's
+	// widget frame carries the bridge, and the core's drafts tab with matter_id frames
+	// the module page that shows only that matter's drafts.
+	widget := k.As(coretest.Attorney).Must(http.StatusOK, "GET", "/modules/"+documents.ID+"/widgets/drafts", nil)
+	if !strings.Contains(widget.Body, "togavsu:navigate") {
+		t.Fatalf("the core's widget frame carries no frame bridge:\n%s", widget.Body)
+	}
+	tab := k.want(k.Tab(coretest.Attorney, documents.ID, "drafts", w.Matter), http.StatusOK)
+	if !strings.Contains(tab.Body, one.FileIDs[0]) || strings.Contains(tab.Body, other.FileIDs[0]) {
+		t.Fatalf("drafts tab through the core:\n%s", tab.Body)
+	}
 }

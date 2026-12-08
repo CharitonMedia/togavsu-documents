@@ -358,3 +358,29 @@ func TestPGDocumentsClosedMatter(t *testing.T) {
 	}
 	e.want(e.generate(tok, e.matter.ID, map[string]any{"template_id": tm.ID}), http.StatusCreated)
 }
+
+// Retry PDF goes by the core's live trash state: a draft that was trashed and then
+// restored (its restore event withheld) gets its PDF, and a trashed draft gets none.
+func TestPGDocumentsRetryPDFLiveTrash(t *testing.T) {
+	e := newEnv(t)
+	tok := e.tok(e.attorney)
+	tm := e.uploadTemplate(tok, "Notice", makeDOCX(t, para("{{matter_name}}"), nil), map[string]string{"output": "docx_and_pdf"})
+	e.core.FailConvert = true
+	r := e.generate(tok, e.matter.ID, map[string]any{"template_id": tm.ID})
+	e.want(r, http.StatusCreated)
+	var run Run
+	r.json(t, &run)
+	fid := run.FileIDs[0]
+	e.core.FailConvert = false
+
+	e.core.Trash(fid)
+	e.core.Deliver(e.mod.URL, "ev-trash", "file.trashed", fid, e.core.Secret)
+	e.core.Restore(fid)
+	r = e.do(http.MethodPost, "/api/runs/"+run.ID+"/retry-pdf", tok, nil)
+	e.want(r, 200)
+	r.json(t, &run)
+	if run.Outcome != "succeeded" || len(run.PDFFileIDs) != 1 {
+		t.Fatalf("restored draft got no PDF: %+v", run)
+	}
+	e.assertLinked(run.PDFFileIDs[0], fid)
+}

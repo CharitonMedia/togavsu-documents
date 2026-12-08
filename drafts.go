@@ -39,7 +39,7 @@ func (s *Server) drafts(ctx context.Context, v viewer, q draftQuery) ([]Draft, e
 	}
 	sqlq := `SELECT g.file_id, r.matter_id, COALESCE(g.template_id, ''), COALESCE(t.name, ''), g.run_id, r.finished_at, COALESCE(g.pdf_file_id, '')
 FROM generated_files g JOIN generation_runs r ON r.id = g.run_id LEFT JOIN templates t ON t.id = g.template_id
-WHERE NOT g.trashed AND r.finished_at >= $1`
+WHERE r.finished_at >= $1`
 	args := []any{q.Since}
 	if q.MatterID != "" {
 		sqlq += ` AND r.matter_id = $2`
@@ -73,12 +73,16 @@ WHERE NOT g.trashed AND r.finished_at >= $1`
 			}
 			return nil, err
 		}
-		if f.TrashedAt != nil {
+		// The live read refreshes the cache that file.updated marked stale, and the trash
+		// flag both ways: a restored file comes back (restoreFile sends file.updated),
+		// and the core withholds events about a walled matter, so the flag alone never
+		// hides a row.
+		trashed := f.TrashedAt != nil
+		_, _ = s.c.DB.ExecContext(ctx, `UPDATE generated_files SET status_cache = $2, trashed = $3, updated_at = $4 WHERE file_id = $1 AND (status_cache <> $2 OR trashed <> $3)`, d.FileID, f.status(), trashed, s.now())
+		if trashed {
 			continue
 		}
 		d.Name, d.Status = f.Name, f.status()
-		// The live read refreshes the cache that file.updated marked stale.
-		_, _ = s.c.DB.ExecContext(ctx, `UPDATE generated_files SET status_cache = $2, updated_at = $3 WHERE file_id = $1 AND status_cache <> $2`, d.FileID, d.Status, s.now())
 		if d.Status != q.Status {
 			continue
 		}

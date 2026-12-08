@@ -70,8 +70,14 @@ func TestMODDOC05Blank(t *testing.T) {
 		t.Fatalf("blank body %q", got)
 	}
 	k.As(coretest.Attorney).Must(http.StatusOK, "GET", "/files/"+blank.BodyFileID+"/edit", nil)
-	// Edit body opens the editor through the frame bridge.
-	k.needs("CORE-09")
+	// Edit body opens the editor through the frame bridge: the module's template page
+	// asks for the body file, and the core's staff frame answers togavsu:editor.open.
+	if pg := k.want(k.do(coretest.Attorney, "GET", "/templates/"+blank.ID, "", nil), http.StatusOK); !strings.Contains(pg.Body, `data-editor="`+blank.BodyFileID+`"`) {
+		t.Fatalf("no Edit body on the template page:\n%s", pg.Body)
+	}
+	if frame := k.As(coretest.Attorney).Must(http.StatusOK, "GET", "/modules/"+documents.ID+"/tabs/templates", nil); !strings.Contains(frame.Body, "togavsu:editor.open") {
+		t.Fatalf("the core's templates frame has no editor bridge:\n%s", frame.Body)
+	}
 }
 
 // MOD-DOC-06: an editor save on the body shows as the newest version and the next run

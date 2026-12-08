@@ -159,9 +159,11 @@ func TestMODDOC28to32Zip(t *testing.T) {
 // name-v2.docx, name-v1.md and name-v2.md.
 func TestMODDOC30ZipVersions(t *testing.T) {
 	k := installed(t)
-	k.needs("CORE-21", "CORE-18", "CORE-29 rendition stand-in")
+	k.needs("CORE-21", "CORE-18")
 	f := k.file(coretest.Attorney, k.Open, "name.docx", []byte("one"), nil)
 	k.version(coretest.Attorney, f, k.Open, "name.docx", []byte("two"))
+	k.markdown(f, 1, "one\n")
+	k.markdown(f, 2, "two\n")
 	r := k.want(k.zip(coretest.Staff, k.Open, map[string]any{"versions": "all", "with_markdown": true, "layout": "flat"}), http.StatusOK)
 	if got := entryNames(r.Body); got != "name-v1.docx|name-v1.md|name-v2.docx|name-v2.md" {
 		t.Fatalf("entries %s", got)

@@ -2,6 +2,7 @@ package documents
 
 import (
 	"errors"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -176,5 +177,30 @@ func TestNotDOCX(t *testing.T) {
 	}
 	if _, err := checkUpload("junk.docx", []byte("not a zip")); !errors.Is(err, errUnreadable) {
 		t.Fatalf("junk: %v", err)
+	}
+}
+
+// A token in a footnote or endnote resolves and counts toward the form like any other,
+// so a template's footnote never ships an unfilled token.
+func TestFillFootnotesEndnotes(t *testing.T) {
+	notes := func(root, body string) string {
+		return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:` + root + ` ` + wNS + `>` + body + `</w:` + root + `>`
+	}
+	b := makeDOCX(t, para("Body"), map[string]string{
+		"word/footnotes.xml": notes("footnotes", `<w:footnote w:id="1">`+para("See {{matter_case_number}}")+`</w:footnote>`),
+		"word/endnotes.xml":  notes("endnotes", `<w:endnote w:id="1">`+para("Per {{school_name}}")+`</w:endnote>`),
+	})
+	d, _ := readDOCX(b)
+	toks := d.tokens()
+	sort.Strings(toks)
+	if got := strings.Join(toks, ","); got != "matter_case_number,school_name" {
+		t.Fatalf("tokens %s", got)
+	}
+	out := fillAll(t, b, map[string]string{"matter_case_number": "CV-26-001", "school_name": "Testcounty High"})
+	if got := docText(t, out, "word/footnotes.xml"); got != "See CV-26-001" {
+		t.Fatalf("footnote = %q", got)
+	}
+	if got := docText(t, out, "word/endnotes.xml"); got != "Per Testcounty High" {
+		t.Fatalf("endnote = %q", got)
 	}
 }
