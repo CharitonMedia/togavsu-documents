@@ -1,5 +1,5 @@
-# Documents and templates: the firm's template library, token-filled drafts and whole
-# document packages on a matter, matter zips, and version notes, compare and copy.
+# Documents and templates for Togavsu: fills the firm's DOCX templates from a matter and
+# saves each result as a draft file on that matter.
 id: documents
 name: Documents and templates
 version: "1.0.0"
@@ -15,21 +15,21 @@ container:
 network: []
 permissions:
   - scope: matters:read
-    reason: Read the matter, its parties and its custom fields to fill template tokens.
+    reason: Read the matter, its parties, and its custom fields to fill template tokens.
   - scope: contacts:read
     reason: Read party names and current addresses to fill template tokens.
   - scope: files:read
-    reason: Read template bodies, list a matter's files and versions, download versions and Markdown copies for zips and compare.
+    reason: Read template bodies, plus the file versions and Markdown copies that zip downloads and version compare need.
   - scope: files:write
-    reason: Store templates as library files, publish generated drafts, mark draft or final, add version copies.
+    reason: Save templates, generated drafts, and version copies as Togavsu files, and mark drafts draft or final.
   - scope: settings:read
-    reason: Read county names, practice areas, party roles and custom field definitions for tokens and filters.
+    reason: Read county names, practice areas, party roles, and custom field definitions for tokens and filters.
   - scope: firm:read
-    reason: Fill firm name, address, phone, email and website tokens, and dates in the firm's time zone.
+    reason: Fill firm name, address, phone, email, and website tokens, and dates in the firm's time zone.
   - scope: users:directory
     reason: Fill the responsible attorney's name and list attorneys for attorney profiles.
   - scope: events:read
-    reason: Hear when a generated or template file changes status or goes to the trash.
+    reason: Learn when a generated or template file changes status or goes to the trash.
   - scope: events:write
     reason: Write one timeline line per generation run and per bulk download.
   - scope: editor:run
@@ -109,12 +109,12 @@ help:
       body: |
         Keep the firm's templates and components in one library and generate filled drafts on any matter.
 
-        **Where it is:** sidebar, Documents, **Templates**. The **Templates** tab lists active templates, packages and components. Search by name, topic, description or practice area, and filter by practice area and document class.
+        **Where it is:** sidebar, Documents, **Templates**. The **Templates** tab lists active templates, packages, and components. Search by name, topic, description, or practice area, and filter by practice area and document class.
 
-        - **New template:** upload a DOCX, start a blank one, or use **Version tools > Save as template** on any file you can read. Only DOCX files can be templates; open a DOC, ODT or RTF in the editor, save it, and save that as a template.
-        - **Edit body** opens the template in the editor. Each save adds a version, listed newest first on the template page. Editing the name, topics or practice areas adds no version.
-        - **Archive** takes a template, package or component out of every picker; its file and history stay.
-        - **Attorney profiles** (admins) and **Release** (admins) are linked from the Templates tab.
+        - **New template:** upload a DOCX or start a blank one. A DOCX already on a matter becomes a template through **Version tools > Save as template**. Only DOCX files can be templates. A DOC, ODT, or RTF becomes a DOCX once you open it in the editor and save it; then use **Save as template** on it.
+        - **Edit body** opens the template in the editor. Each body save adds a version; the template page lists them newest first.
+        - **Archive** takes a template, package, or component out of every picker; its file and history stay.
+        - **Attorney profiles** and **Release**, both admin-only, are linked from the Templates tab.
 
         Every action is also a JSON endpoint under `/m/documents/api/`, described at `/m/documents/api/openapi.json`, for agents with a context token.
     - id: tokens
@@ -122,25 +122,25 @@ help:
       keywords: [token, merge field, slot, component]
       covers: [/modules/documents/tabs/templates]
       body: |
-        Tokens such as {{client_full_name}} fill from the matter, its parties and the firm; slots pull in a shared component.
+        Tokens such as {{client_full_name}} fill from the matter, its parties, and the firm; slots pull in a shared component.
 
         **Where it is:** **Templates**, open a template, **Check template**.
 
-        - A token is a lower-case name in double braces: `{{matter_number}}`, `{{client_full_name}}`, `{{firm_name}}`, `{{attorney_bar_number}}`, `{{today_long}}`, `{{filing_date_long}}`, `{{matter_cf_<key>}}` and `{{client_cf_<key>}}`.
-        - Any other token is a manual fill: you type it on the assemble form. Nothing ships while a token is unfilled.
-        - A slot is a paragraph holding only `{{slot:caption}}`. Map each slot to a component (caption, signature block, certificate of service, letterhead). A component can't hold pictures, hyperlinks, footnotes, endnotes, comments, numbered lists or other linked parts.
-        - **Check template** lists every known token, every manual token, every slot and every component problem.
+        - A token is a lower-case name in double braces: `{{matter_number}}`, `{{client_full_name}}`, `{{firm_name}}`, `{{attorney_bar_number}}`, `{{today_long}}`, `{{filing_date_long}}`, `{{matter_cf_<key>}}`, and `{{client_cf_<key>}}`.
+        - Any other token is a manual fill: you type it on the assemble form. Generate is refused while any token is blank.
+        - A slot is a paragraph holding only `{{slot:caption}}`. Map each slot to a component (caption, signature block, certificate of service, letterhead). A component can't hold pictures, hyperlinks, footnotes, endnotes, comments, numbered lists, or other linked parts.
+        - **Check template** lists the tokens it found (known or manual), the slots, and any component problem.
     - id: generate
       title: Generate a document or package
       keywords: [generate, package, draft]
       covers: [/modules/documents/tabs/matter, documents.drafts, /modules/documents/tabs/drafts]
       body: |
-        Pick one template or a package on the matter, review the filled values, and generate drafts into the matter's files.
+        Fill one template or a whole package from a matter; the drafts land in that matter's files.
 
         **Where it is:** on a matter, **New from template**; or **Quick create > Document from template**, then pick the matter.
 
         1. Pick a template or a package. The list shows items for the matter's practice area and items that name none.
-        2. The form shows each token, its value and where it came from. Type a value for each token it couldn't fill. With two clients on the matter, pick which client fills the client tokens.
+        2. The form shows each token, its value, and where it came from. Type a value for each token it couldn't fill. With two clients on the matter, pick which client fills the client tokens.
         3. **Generate** makes new draft files on the matter. A package publishes all of its documents or none of them.
         4. Find them on **Generated drafts**: **Open in editor**, **Mark final**, or under the **Final** filter, **Mark draft**. With PDF output, a failed PDF shows **Retry PDF** on the run.
     - id: zip
@@ -152,19 +152,19 @@ help:
 
         **Where it is:** on a matter, **Download files as zip**, or the **Templates and downloads** tab.
 
-        - Choose the whole matter, one folder or a selection, a status and category filter, current or all versions, Markdown copies on or off, and folders or flat.
+        - Choose the whole matter, one folder, or a selection; a status and category filter; current or all versions; Markdown copies on or off; and folders or flat.
         - When a chosen version is quarantined, choose **Include after confirming** or **Leave them out**.
         - The zip is named `<matter number>-documents-<date>.zip`. The module keeps a record of every entry, and the matter timeline gets one line.
     - id: versions
-      title: Version notes, compare and copy
+      title: Version notes, compare, and copy
       keywords: [version, compare, diff, note]
       covers: [/modules/documents/tabs/matter]
       body: |
-        Add a note to a version, compare two versions side by side, or copy an older version back as the newest.
+        Any version of a file can carry a note. **Compare** marks the lines that changed between two versions.
 
         **Where it is:** on a matter, **Version tools**, then pick a file.
 
-        - **Note and label:** one note and a label (sent, signed, filed, reviewed, other) per version.
+        - **Note and label:** one note and a label (sent, signed, filed, reviewed, or other) per version.
         - **Compare:** pick two versions; added and removed lines are marked. A version without a Markdown copy shows "Markdown copy not ready".
         - **Copy as new file:** copies one version into a new file on the matter, named "<name> (from v<n>)".
         - **Save as template:** copies the current version into the template library.
@@ -173,12 +173,12 @@ help:
       keywords: [bar number, signature]
       covers: [/modules/documents/tabs/templates]
       body: |
-        Admins keep each attorney's bar number, bar state, courtesy title and signature line for signature blocks.
+        Admins keep each attorney's bar number, bar state, courtesy title, and signature line for signature blocks.
 
         **Where it is:** **Templates > Attorney profiles** (admins only).
 
-        - Each attorney's bar number, bar state, courtesy title and signature line fill the `{{attorney_bar_number}}`, `{{attorney_bar_state}}`, `{{attorney_courtesy_name}}` and `{{attorney_signature_line}}` tokens.
-        - The courtesy title is only what you type; with none, `{{attorney_courtesy_name}}` is typed on the assemble form.
+        - These four fill the `{{attorney_bar_number}}`, `{{attorney_bar_state}}`, `{{attorney_courtesy_name}}`, and `{{attorney_signature_line}}` tokens.
+        - The courtesy title is only what you type. With none, staff type the title and last name, such as "Ms. Avery," on the assemble form.
 events: [file.updated, file.trashed]
 data:
   extends:
