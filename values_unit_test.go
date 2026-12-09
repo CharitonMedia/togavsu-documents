@@ -186,10 +186,24 @@ func TestCheckQuestions(t *testing.T) {
 		{Name: "h", Type: qGroup, Label: "H", Fields: []Question{{Name: "inner", Type: qGroup, Label: "I", Fields: []Question{{Name: "x", Label: "X"}}}}},
 		{Name: "w", Label: "W", When: &forms.Condition{Op: forms.OpEq, Field: "later"}},
 		{Name: "later", Label: "Later", Type: "rich"},
+		{Name: "plain", Type: qText, Label: "Plain", Fields: []Question{{Name: "lost", Label: "Lost"}}},
 	}
 	_, problems = checkQuestions(bad)
 	if len(problems) != len(bad) {
 		t.Fatalf("%d problems for %d bad questions: %v", len(problems), len(bad), problems)
+	}
+}
+
+// A question placed in a group that isn't a repeating group is refused by name, not
+// dropped when the questions are saved.
+func TestQuestionRowsInPlainQuestion(t *testing.T) {
+	rows := questionRows(url.Values{
+		"q.0.name": {"school"}, "q.0.type": {qText}, "q.0.label": {"School"},
+		"q.1.name": {"grade"}, "q.1.type": {qText}, "q.1.label": {"Grade"}, "q.1.group": {"school"},
+	})
+	_, problems := checkQuestions(rows)
+	if len(problems) != one || !strings.Contains(problems[0], "The question school isn't a repeating group") {
+		t.Fatalf("problems %v", problems)
 	}
 }
 

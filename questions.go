@@ -156,6 +156,9 @@ func cleanLevel(qs []Question, group string, problems *[]string) []Question {
 			}
 			q.Fields = cleanLevel(q.Fields, q.Name, problems)
 		} else {
+			if len(q.Fields) > 0 {
+				*problems = append(*problems, where(q)+" isn't a repeating group, so it can't hold other questions. Make it a repeating group or clear In group on its questions.")
+			}
 			q.Fields = nil
 		}
 		if q.When != nil {
