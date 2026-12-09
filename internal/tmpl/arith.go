@@ -33,7 +33,7 @@ func unsupported(op string, a, b Value) error {
 	return typeErr("unsupported operand type(s) for %s: '%s' and '%s'", op, typeName(a), typeName(b))
 }
 
-// binop applies + - * / // % ** to two values.
+// binop applies + - * / // and % to two values.
 func binop(op string, a, b Value) (Value, error) {
 	if err := strictUndef(a, b); err != nil {
 		return nil, err
@@ -142,29 +142,6 @@ func binop(op string, a, b Value) (Value, error) {
 			}
 			_, m := floatDivmod(af, bf)
 			return m, nil
-		}
-	case "**":
-		switch {
-		case aInt && bInt:
-			if bi < zero {
-				if ai == zero {
-					return nil, typeErr("0.0 cannot be raised to a negative power")
-				}
-				return math.Pow(float64(ai), float64(bi)), nil
-			}
-			r := new(big.Int).Exp(big.NewInt(ai), big.NewInt(bi), nil)
-			if !r.IsInt64() {
-				return nil, overflow()
-			}
-			return r.Int64(), nil
-		case aNum && bNum:
-			if af == zero && bf < zero {
-				return nil, typeErr("0.0 cannot be raised to a negative power")
-			}
-			if af < zero && bf != math.Trunc(bf) {
-				return nil, typeErr("a negative number can't be raised to a fractional power here")
-			}
-			return math.Pow(af, bf), nil
 		}
 	}
 	return nil, unsupported(op, a, b)

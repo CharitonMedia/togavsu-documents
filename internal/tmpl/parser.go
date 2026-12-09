@@ -614,7 +614,9 @@ func (p *parser) parseMath2() Expr {
 func (p *parser) parsePow() Expr {
 	start := p.cur().pos
 	x := p.parseUnary(true)
-	for p.skipOp("**") {
+	for p.isOp("**") {
+		// PRD 12.3 lists + - * / // and %; DocForge's templates never raise to a power.
+		p.record(KindRefused, p.next().pos, "**", "the ** operator isn't supported; templates can use + - * / // and %")
 		y := p.parseUnary(true)
 		x = &Binary{Span: Span{start, p.prevEnd()}, Op: "**", X: x, Y: y}
 	}

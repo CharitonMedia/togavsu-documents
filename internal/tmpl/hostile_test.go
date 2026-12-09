@@ -46,3 +46,14 @@ func TestFloorDivideOverflow(t *testing.T) {
 		t.Errorf("kind %v: %v", e.Kind, err)
 	}
 }
+
+// PRD 12.3 lists + - * / // and % and nothing else, so ** is refused at upload with
+// the operator and its line named. It also kept 2 ** 99999999999 from running for
+// minutes.
+func TestPowerOperatorRefused(t *testing.T) {
+	_, err := Parse("power.docx", "Fee\n{{ 2 ** 99999999999 }}")
+	e := asError(t, err)
+	if e.Kind != KindRefused || e.Tag != "**" || e.Pos.Line != 2 || e.Template != "power.docx" {
+		t.Errorf("got %v %q line %d: %v", e.Kind, e.Tag, e.Pos.Line, err)
+	}
+}
