@@ -1,0 +1,8 @@
+== document
+P Intro.
+P First paragraph.
+P Second paragraph.
+ROW Name | Born
+P Third paragraph.
+P [picture]
+P Closing.

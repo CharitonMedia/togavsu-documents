@@ -1,0 +1,1 @@
+<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Filed in {{ matter.county }}{% if answers.has_trust %} with the trust{% endif %}.</w:t></w:r></w:p></w:footnote>

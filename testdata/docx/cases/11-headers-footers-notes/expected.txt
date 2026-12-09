@@ -1,0 +1,14 @@
+== document
+P Body text.[note]
+== endnotes
+P Jordan Sample
+P Riley Sample
+P
+== footer1
+P Children: 2
+P Example Law LLC
+== footnotes
+P
+P  Filed in Testcounty.
+== header1
+P 2026-0001

@@ -1,0 +1,1 @@
+<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Dear {{ client.first_name }}</w:t></w:r></w:p><w:p><w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">{{- ' and family' if answers.has_children }},</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Next.</w:t></w:r></w:p>

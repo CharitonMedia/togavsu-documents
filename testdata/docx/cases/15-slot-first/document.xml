@@ -1,0 +1,1 @@
+<w:p><w:r><w:t xml:space="preserve">Caption follows:</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{{slot:caption}}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{% if answers.has_children %}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Children: {{ answers.children|length }}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{% endif %}</w:t></w:r></w:p>

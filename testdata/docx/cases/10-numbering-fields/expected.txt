@@ -1,0 +1,8 @@
+== document
+P#1.0 First item.
+P#1.0 Child item Jordan Sample.
+P#1.0 Child item Riley Sample.
+P#1.0 Last item.
+P See section {field REF _Ref1 \r \h 4}
+== settings
+update fields on open

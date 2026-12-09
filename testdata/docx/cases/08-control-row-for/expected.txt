@@ -1,0 +1,8 @@
+== document
+ROW **Name** | **Role**
+ROW Avery Sample | Client
+ROW Opposing Placeholder | Respondent
+ROW Jordan Sample | Child
+ROW Riley Sample | Child
+ROW Total | 4
+P End.

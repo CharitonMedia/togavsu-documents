@@ -74,7 +74,7 @@ func TestRenderPathsAndText(t *testing.T) {
 	}
 	b, _ := d.bytes()
 	got := docText(t, b, documentPart)
-	want := "Avery Sample|Testcounty High|Riley Placeholder|Avery Sample\n2|1250.5|3.0|True|None|1e-05|['a', 'b\\'c']"
+	want := "Avery Sample|Testcounty High|Riley Placeholder|Avery Sample\n2|1250.5|3.0|True|None|1e-05|['a', \"b'c\"]"
 	if strings.TrimSpace(got) != want {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
@@ -134,17 +134,27 @@ func TestMODTPL10ForBlockPerEntry(t *testing.T) {
 	}
 }
 
-// Tags the interim fill can't render are refused by name, never printed.
+// The interim fill refused these; the template language reads them now (PRD 12.3 and
+// 12.4). An inline if renders as text; a for or endfor with no partner is a syntax
+// error naming the tag, never printed.
 func TestRenderRefusesOtherTags(t *testing.T) {
+	vals := map[string]any{"answers": map[string]any{"ok": true, "children": []any{"a"}}}
+	d, _ := readDOCX(makeDOCX(t, para("{% if answers.ok %}yes{% endif %}"), nil))
+	if err := renderDoc(d, vals); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := d.bytes()
+	if got := docText(t, b, documentPart); got != "yes" {
+		t.Fatalf("inline if: %q", got)
+	}
 	for _, body := range []string{
-		para("{% if answers.ok %}yes{% endif %}"),
 		para("{% endfor %}"),
 		para("{% for c in answers.children %}") + para("{{ c }}"),
 		`<w:tbl><w:tr><w:tc>` + para("{% for c in answers.children %}") + `</w:tc></w:tr></w:tbl>`,
 	} {
 		d, _ := readDOCX(makeDOCX(t, body, nil))
-		var te *tagError
-		if err := renderDoc(d, map[string]any{"answers": map[string]any{"ok": true, "children": []any{"a"}}}); !errors.As(err, &te) {
+		var se *syntaxError
+		if err := renderDoc(d, vals); !errors.As(err, &se) || len(se.Problems) == 0 {
 			t.Fatalf("%s: %v", body, err)
 		}
 	}

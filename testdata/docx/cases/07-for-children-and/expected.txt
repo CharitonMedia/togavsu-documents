@@ -1,0 +1,5 @@
+== document
+P The children are:
+P Jordan Sample, born 2015-03-01;
+P Riley Sample, born 2018-07-09;
+P and Casey Sample, born 2020-11-23.

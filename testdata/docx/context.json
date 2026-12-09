@@ -1,0 +1,56 @@
+{
+  "matter_number": "2026-0001",
+  "matter_name": "Sample v. Placeholder",
+  "client_full_name": "Avery Sample",
+  "firm_name": "Example Law LLC",
+  "today_long": "December 9, 2026",
+  "today": "2026-12-09",
+  "matter": {
+    "number": "2026-0001",
+    "name": "Sample v. Placeholder",
+    "case_number": "26TC-CV00001",
+    "court": "Circuit Court of Testcounty",
+    "county": "Testcounty",
+    "client_position": "Petitioner",
+    "custom": {"retainer": 1500.5, "notes": ""}
+  },
+  "client": {
+    "full_name": "Avery Sample",
+    "first_name": "Avery",
+    "last_name": "Sample",
+    "address_line_1": "100 Example Street",
+    "address_line_2": "",
+    "city": "Testville",
+    "state": "MO",
+    "zip": "00000",
+    "gender": "Female",
+    "birth_date": "1980-03-05"
+  },
+  "attorney": {"name": "Jordan Testwell", "last_name": "Testwell", "bar_number": "00001"},
+  "firm": {"name": "Example Law LLC", "phone": "555-0199"},
+  "parties": [
+    {"role": "client", "role_label": "Client", "full_name": "Avery Sample"},
+    {"role": "respondent", "role_label": "Respondent", "full_name": "Opposing Placeholder"},
+    {"role": "child", "role_label": "Child", "full_name": "Jordan Sample"},
+    {"role": "child", "role_label": "Child", "full_name": "Riley Sample"}
+  ],
+  "parties_by_role": {
+    "client": [{"role": "client", "full_name": "Avery Sample"}],
+    "child": [
+      {"role": "child", "full_name": "Jordan Sample", "birth_date": "2015-03-01"},
+      {"role": "child", "full_name": "Riley Sample", "birth_date": "2018-07-09"},
+      {"role": "child", "full_name": "Casey Sample", "birth_date": "2020-11-23"}
+    ],
+    "guardian": []
+  },
+  "answers": {
+    "has_children": true,
+    "has_trust": false,
+    "children": [
+      {"name": "Jordan Sample", "born": "2015-03-01"},
+      {"name": "Riley Sample", "born": "2018-07-09"}
+    ],
+    "staff": "Riley Placeholder",
+    "nickname": null
+  }
+}

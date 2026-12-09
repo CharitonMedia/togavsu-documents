@@ -1,0 +1,7 @@
+== document
+P Avery Sample
+P 100 Example Street
+P Testville, MO 00000
+P
+P[Spacer]
+P Notes on file.

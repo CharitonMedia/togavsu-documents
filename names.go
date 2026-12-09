@@ -6,9 +6,10 @@ import (
 )
 
 // Which names a template uses. The assemble page asks for every used name that isn't a
-// known value or a question (PRD 12.6), as 1.x does for manual tokens. Today the names
-// come from a scan of {{ name }} expressions and {% for %} blocks; the template
-// engine's parser replaces this scan through the same interface, by setting usedNames.
+// known value or a question (PRD 12.6), as 1.x does for manual tokens. The names come
+// from the template engine's own reading of each part; a 1.x template lists its 1.x
+// tokens, and a template the engine can't read falls back to a scan of {{ name }}
+// expressions and {% for %} blocks, so the page still shows what it can.
 
 // nameSource lists the names a template body uses, in order of first use, each once.
 // A name is a root value (client_full_name, matter, parties_by_role), or answers.<name>
@@ -17,8 +18,43 @@ type nameSource interface {
 	UsedNames(d *docx) []string
 }
 
-// usedNames is the scan the module uses now.
-var usedNames nameSource = exprScan{}
+// usedNames is the reading the module uses.
+var usedNames nameSource = engineNames{}
+
+// engineNames reads names with the template engine.
+type engineNames struct{}
+
+// UsedNames lists the outside names every text part reads, in order of first use. A
+// name a template sets itself, a loop variable and loop are not asked for.
+func (engineNames) UsedNames(d *docx) []string {
+	if d.classic() {
+		return d.tokens()
+	}
+	if problems, err := d.syntaxProblems(); err != nil || len(problems) > zero {
+		return exprScan{}.UsedNames(d)
+	}
+	reps, err := d.report()
+	if err != nil {
+		return exprScan{}.UsedNames(d)
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, rep := range reps {
+		for _, n := range rep.r.Names {
+			name := n.Root
+			if n.Root == valAnswers {
+				if attr, _ := splitRoot(strings.TrimPrefix(n.Path, valAnswers+".")); strings.HasPrefix(n.Path, valAnswers+".") && attr != "" {
+					name = valAnswers + "." + attr
+				}
+			}
+			if !seen[name] {
+				seen[name] = true
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
 
 // exprRe matches an output expression that names a value: a root name (1.x tokens
 // included, with the 1.x token form name:attr) and any dotted attributes or [index]
@@ -31,9 +67,7 @@ var forRe = regexp.MustCompile(`^\s*\{%-?\s*for\s+([a-z_][a-z0-9_]*)\s+in\s+([a-
 // endforRe matches a paragraph that is only a for block's closing tag.
 var endforRe = regexp.MustCompile(`^\s*\{%-?\s*endfor\s*-?%\}\s*$`)
 
-// tagRe finds any block tag, to refuse the ones this scan doesn't render.
-var tagRe = regexp.MustCompile(`\{%-?\s*([a-z_]+)`)
-
+// exprScan is the fallback scan for a template the engine can't read.
 type exprScan struct{}
 
 // UsedNames scans every text part. A name bound by a for block, and loop, are not
