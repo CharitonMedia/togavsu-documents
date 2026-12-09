@@ -77,7 +77,9 @@ func copyLocal(m map[string]bool) map[string]bool {
 }
 
 // nodes walks statements. local holds names set before this point in this or an outer
-// scope; set inside an if counts from there on, as Jinja2 scopes it.
+// scope. A set inside an if counts after the if only when every path through it sets
+// the name; on other paths the name may come from outside, as Jinja2 scopes it. A set
+// inside a for's body or else never counts after the loop.
 func (in *inspector) nodes(ns []Node, local map[string]bool, depth int) {
 	for _, n := range ns {
 		switch x := n.(type) {
@@ -91,13 +93,33 @@ func (in *inspector) nodes(ns []Node, local map[string]bool, depth int) {
 				end = Span{x.Start, x.Start}
 			}
 			in.r.Blocks = append(in.r.Blocks, BlockInfo{Kind: "if", Header: in.header(x.Branches[0].Tag), Pos: in.t.position(x.Start), End: in.t.position(end.Start), Depth: depth})
+			// Each path through the if starts from the names set before it. Afterwards a
+			// name counts as set only when every path sets it; with no else, the path
+			// that skips every branch sets nothing.
+			var paths []map[string]bool
 			for _, br := range x.Branches {
 				if br.Cond != nil {
 					in.expr(br.Cond, local)
 				}
-				in.nodes(br.Body, local, depth+1)
+				path := copyLocal(local)
+				in.nodes(br.Body, path, depth+1)
+				paths = append(paths, path)
 			}
-			in.nodes(x.Else, local, depth+1)
+			path := copyLocal(local)
+			in.nodes(x.Else, path, depth+1)
+			paths = append(paths, path)
+			for name := range paths[0] {
+				every := true
+				for _, p := range paths[one:] {
+					if !p[name] {
+						every = false
+						break
+					}
+				}
+				if every {
+					local[name] = true
+				}
+			}
 		case *ForNode:
 			end := x.EndTag
 			if end.End == zero {
