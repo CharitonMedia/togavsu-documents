@@ -1,0 +1,7 @@
+{{ answers.words.split() }} {{ answers.csv.split(',') }} {{ answers.csv.split(',', 1) }} {{ '  a  b  '.split() }} {{ 'a,,b'.split(',') }} {{ ''.split() }} {{ 'a b c'.split(None, 1) }} {{ 'a b c'.split(maxsplit=1) }}
+[{{ answers.spaced.strip() }}] [{{ '--x--'.strip('-') }}] {{ 'Mixed'.upper() }} {{ 'Mixed'.lower() }} {{ answers.mixed_case.title() }} {{ "o'neil mc-donald 3rd".title() }} {{ 'hELLO world'.capitalize() }}
+{{ 'a-b-c'.replace('-', '/') }} {{ 'a-b-c'.replace('-', '/', 1) }}
+{{ 'Sample'.startswith('Sam') }} {{ 'Sample'.endswith('ple') }} {{ 'Sample'.startswith(('X', 'S')) }} {{ 'Sample'.startswith('am', 1) }} {{ 'Sample'.endswith('Sam', 0, 3) }}
+{{ client.full_name.split()[0] }} {{ client.full_name.split()|last }} {{ client.full_name.split()|length }} {{ client.full_name.upper().replace('A', '4') }}
+{{ matter.number.split('-')[0] }} {{ client.birth_date.split('-')|map('int')|list }}
+{% for part in answers.csv.split(',') %}{{ loop.index }}:{{ part.capitalize() }} {% endfor %}

@@ -1,0 +1,17 @@
+5 5 0 4
+{'role': 'client', 'role_label': 'Client', 'full_name': 'Avery Sample', 'first_name': 'Avery', 'gender': 'Female', 'birth_date': '1980-03-05'}
+Avery Sample Child Three Sample 3 2
+abc a, b, c 1-None-2.5 Avery, Opposing, Child One, Child Two, Child Three a.b.c
+['a', 'b', 'c'] [1, 2] ['fee_type', 'hours', 'retainer', 'notes']
+Avery Sample; Opposing Placeholder; Child One Sample; Child Two Sample; Child Three Sample
+AVERY OPPOSING CHILD ONE CHILD TWO CHILD THREE
+['n/a', 'n/a', 'n/a', 'n/a', 'n/a']
+Child One, Child Two, Child Three
+Avery, Opposing
+1 3
+Child One and Child Two
+0 5
+Child One Sample [14, 11] Child Two Sample
+nothing first |
+Avery,Opposing,Child One,Child Two,Child Three||
+1+2+3 [1, 2]

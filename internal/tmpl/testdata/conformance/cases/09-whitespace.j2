@@ -1,0 +1,26 @@
+A
+  {% if true %}
+  indented body
+  {% endif %}
+B
+{%- if true %} minus-left{% endif %}
+C {% if true -%}   minus-right   {%- endif %} D
+E	{% if true %}tab-before-tag{% endif %}
+{{- ' expr-minus-left' }}
+F {{ 'expr-minus-right' -}}
+   G
+H
+  {%+ if true %}plus-left keeps indent{% endif %}
+
+{% if true +%}
+plus-right keeps newline
+{% endif %}
+I {{ 'var' }}
+  {{ 'var lines are not lstripped' }}
+J
+    {% for x in [1, 2] %}
+    item {{ x }}
+    {% endfor %}
+K
+{% if true %}{% if true %}two tags one line{% endif %}{% endif %}
+L

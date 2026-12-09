@@ -1,0 +1,13 @@
+{% for c in parties_by_role.child %}
+{{ loop.index }}/{{ loop.length }} ({{ loop.index0 }}) first={{ loop.first }} last={{ loop.last }}: {{ c.full_name }}
+{% endfor %}
+{% for x in 'abc' %}[{{ x }}]{% endfor %}
+
+{% for k in matter.custom %}{{ k }}{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% for a, b in answers.pairs %}{{ a }}={{ b }};{% endfor %}
+
+{% for x in [] %}never{% else %}empty list uses else{% endfor %}
+
+{% for x in [1, 2] %}{{ x }}{% else %}not used{% endfor %}
+

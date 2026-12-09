@@ -1,0 +1,6 @@
+{{ client is defined }} {{ nothing_here is defined }} {{ nothing_here is not defined }} {{ nothing_here is undefined }}
+{{ answers.nothing is none }} {{ answers.zero is none }} {{ nothing_here is none }} {{ client.also_known_as is none }}
+{{ not nothing_here is defined }} {{ answers.nothing is not none }}
+{% if answers.marriage_date is defined and answers.marriage_date is not none %}married{% else %}no date{% endif %}
+{% if client.aka is defined %}aka{% else %}no aka{% endif %}
+{{ none.attr is defined }} {{ answers.zero.attr is defined }} {{ 'text'.attr is defined }}

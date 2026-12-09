@@ -1,0 +1,10 @@
+{{ parties[0].full_name }} {{ parties[-1].full_name }} {{ parties.1.full_name }}
+{{ client['full_name'] }} {{ matter['custom']['fee_type'] }} {{ matter.custom.hours }}
+{{ answers.nested.inner.deep }} {{ answers.nested['inner'].deep }}
+{{ parties[1:3]|map(attribute='first_name')|join(',') }}
+{{ [1, 2, 3, 4, 5][1:] }} {{ [1, 2, 3, 4, 5][:-1] }} {{ [1, 2, 3, 4, 5][::-1] }} {{ [1, 2, 3, 4, 5][::2] }} {{ [1, 2, 3, 4, 5][-2:] }} {{ [1, 2, 3, 4, 5][3:1] }} {{ [1, 2, 3, 4, 5][4:1:-1] }} {{ [1, 2, 3][10:] }}
+{{ 'Sample'[0] }} {{ 'Sample'[-1] }} {{ 'Sample'[1:3] }} {{ 'Sample'[::-1] }} {{ 'Sample'[:100] }}
+{{ answers.pairs[0][1] }} {{ answers.pairs[-1][0] }}
+{{ client.missing_field|default('no field') }} {{ answers.children[5]|default('no fifth') }}
+{{ client.missing_field is defined }} {{ client.full_name is defined }}
+{{ client.middle_name|default('') }}|

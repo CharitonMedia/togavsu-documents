@@ -1,0 +1,93 @@
+{
+  "matter_number": "2026-0001",
+  "matter_name": "Sample v. Placeholder",
+  "client_full_name": "Avery Sample",
+  "client_first_name": "Avery",
+  "attorney_name": "Jordan Testwell",
+  "firm_name": "Example Law LLC",
+  "today_long": "December 9, 2026",
+  "today": "2026-12-09",
+  "matter": {
+    "number": "2026-0001",
+    "name": "Sample v. Placeholder",
+    "case_number": "26TC-CV00001",
+    "court": "Circuit Court of Testcounty",
+    "county": "Testcounty",
+    "client_position": "Petitioner",
+    "practice_area": "Family law",
+    "opened_on": "2026-01-15",
+    "custom": {"fee_type": "flat", "hours": 0, "retainer": 1500.5, "notes": null}
+  },
+  "client": {
+    "full_name": "Avery Sample",
+    "first_name": "Avery",
+    "last_name": "Sample",
+    "also_known_as": null,
+    "address_line_1": "100 Example Street",
+    "address_line_2": "",
+    "city": "Testville",
+    "state": "MO",
+    "zip": "00000",
+    "email": "avery@example.com",
+    "phone": "555-0100",
+    "gender": "Female",
+    "birth_date": "1980-03-05",
+    "custom": {}
+  },
+  "attorney": {"name": "Jordan Testwell", "last_name": "Testwell", "bar_number": "00001", "bar_state": "MO", "gender": "Male"},
+  "firm": {"name": "Example Law LLC", "address": "1 Example Plaza, Testville, MO 00000", "phone": "555-0199", "email": "office@example.com", "website": "example.com"},
+  "staff": {"name": "Riley Placeholder"},
+  "served_party": {"full_name": "Opposing Placeholder", "role": "respondent"},
+  "parties": [
+    {"role": "client", "role_label": "Client", "full_name": "Avery Sample", "first_name": "Avery", "gender": "Female", "birth_date": "1980-03-05"},
+    {"role": "respondent", "role_label": "Respondent", "full_name": "Opposing Placeholder", "first_name": "Opposing", "gender": "Male", "birth_date": "1979-11-20"},
+    {"role": "child", "role_label": "Child", "full_name": "Child One Sample", "first_name": "Child One", "gender": "Female", "birth_date": "2012-06-01"},
+    {"role": "child", "role_label": "Child", "full_name": "Child Two Sample", "first_name": "Child Two", "gender": "Male", "birth_date": "2015-09-30"},
+    {"role": "child", "role_label": "Child", "full_name": "Child Three Sample", "first_name": "Child Three", "gender": "Female", "birth_date": "2019-02-14"}
+  ],
+  "parties_by_role": {
+    "client": [{"role": "client", "full_name": "Avery Sample", "gender": "Female"}],
+    "respondent": [{"role": "respondent", "full_name": "Opposing Placeholder", "gender": "Male"}],
+    "child": [
+      {"role": "child", "full_name": "Child One Sample", "first_name": "Child One", "gender": "Female", "birth_date": "2012-06-01", "age": 14},
+      {"role": "child", "full_name": "Child Two Sample", "first_name": "Child Two", "gender": "Male", "birth_date": "2015-09-30", "age": 11},
+      {"role": "child", "full_name": "Child Three Sample", "first_name": "Child Three", "gender": "Female", "birth_date": "2019-02-14", "age": 7}
+    ],
+    "guardian": []
+  },
+  "answers": {
+    "has_children": true,
+    "children": [
+      {"name": "Child One Sample", "age": 14},
+      {"name": "Child Two Sample", "age": 11}
+    ],
+    "fee": 2500,
+    "deposit": 0,
+    "rate": 175.5,
+    "notes": "",
+    "marriage_date": null,
+    "county_choice": "Testcounty",
+    "count_text": "42",
+    "decimal_text": "42.7",
+    "bad_number": "forty",
+    "spaced": "  padded text  ",
+    "csv": "alpha,beta,gamma",
+    "words": "one two  three",
+    "mixed_case": "o'neil mc-donald jr",
+    "flag_yes": true,
+    "flag_no": false,
+    "zero": 0,
+    "zero_float": 0.0,
+    "neg": -7,
+    "big": 1234567,
+    "fraction": 0.125,
+    "empty_list": [],
+    "empty_dict": {},
+    "nothing": null,
+    "space": " ",
+    "zero_text": "0",
+    "list_of_zero": [0],
+    "pairs": [["first", 1], ["second", 2]],
+    "nested": {"inner": {"deep": "value"}}
+  }
+}

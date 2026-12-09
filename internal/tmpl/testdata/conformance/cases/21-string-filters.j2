@@ -1,0 +1,6 @@
+{{ 'mixed Case'|upper }} {{ 'MIXED Case'|lower }} {{ 'mIXED case'|capitalize }} {{ answers.mixed_case|title }} {{ "it's a (test) [x] <y> {z} mc-d"|title }}
+[{{ answers.spaced|trim }}] [{{ '--x--'|trim('-') }}] [{{ 'xxabcxx'|trim('x') }}]
+{{ 'a-b-c'|replace('-', '+') }} {{ 'a-b-c'|replace('-', '', 1) }} {{ 'aaa'|replace('a', 'b', count=2) }} {{ 'abc'|replace('', '.') }}
+{{ 5|string ~ '!' }} {{ none|string }} {{ [1]|string }} {{ 1.0|string }}
+{{ 'hello'|length }} {{ 'hello'|count }} {{ 'hello'|first }} {{ 'hello'|last }} {{ 5|upper }} {{ none|lower }}
+{{ client.state|lower }} {{ client.first_name|upper }} {{ matter.practice_area|title }} {{ "STATE of MISSOURI"|capitalize }}

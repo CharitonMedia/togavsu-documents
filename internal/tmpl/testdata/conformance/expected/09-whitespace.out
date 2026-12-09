@@ -1,0 +1,16 @@
+A
+  indented body
+B minus-leftC minus-right D
+E	tab-before-tag expr-minus-left
+F expr-minus-rightG
+H
+  plus-left keeps indent
+
+plus-right keeps newline
+I var
+  var lines are not lstripped
+J
+    item 1
+    item 2
+K
+two tags one lineL
