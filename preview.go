@@ -3,8 +3,8 @@ package documents
 import (
 	"html/template"
 	"net/http"
-	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/CharitonMedia/togavsu/pkg/modulekit/forms"
 )
@@ -26,11 +26,13 @@ func (s *Server) testPage(w http.ResponseWriter, r *http.Request, v viewer) {
 	q := r.URL.Query()
 	matterID := q.Get("matter_id")
 	if matterID == "" {
-		ms, err := listAll[coreMatter](ctx, s, "/api/v1/matters", url.Values{"q": {q.Get("q")}}, v.Token)
+		// The core's matter list takes no search, so the module narrows it here.
+		all, err := listAll[coreMatter](ctx, s, "/api/v1/matters", nil, v.Token)
 		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
+		ms := matchMatters(all, q.Get("q"))
 		s.page(w, r, v, "test_pick", "Test with matter: "+t.Name, nil, map[string]any{"T": t, "Q": q.Get("q"), "Matters": ms})
 		return
 	}
@@ -53,6 +55,30 @@ func (s *Server) testPage(w http.ResponseWriter, r *http.Request, v viewer) {
 	}
 	s.page(w, r, v, "test", "Test with matter: "+t.Name, &m, map[string]any{"T": t, "A": a, "In": in, "Questions": qh,
 		"Repeating": repeating})
+}
+
+// matchMatters keeps the matters whose number or name holds every word of the search,
+// ignoring case. A blank search keeps them all.
+func matchMatters(ms []coreMatter, search string) []coreMatter {
+	words := strings.Fields(strings.ToLower(search))
+	if len(words) == zero {
+		return ms
+	}
+	out := []coreMatter{}
+	for _, m := range ms {
+		text := strings.ToLower(m.Number + " " + m.Name)
+		keep := true
+		for _, w := range words {
+			if !strings.Contains(text, w) {
+				keep = false
+				break
+			}
+		}
+		if keep {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // previewAPI fills the template on the matter and answers the DOCX itself. A refusal

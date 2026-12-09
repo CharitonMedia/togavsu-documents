@@ -794,8 +794,8 @@ func (c *Core) route(q *req, method, path string) (int, any, []byte, error) {
 	case method == "GET" && path == "/api/v1/matters":
 		var out []*Matter
 		for _, m := range c.Matters {
-			if c.matterVisible(u, m) && (qs.Get("status") == "" || m.Status == qs.Get("status")) &&
-				(qs.Get("q") == "" || strings.Contains(strings.ToLower(m.Name+" "+m.Number), strings.ToLower(qs.Get("q")))) {
+			// As in the core, the list takes no search text: q is ignored.
+			if c.matterVisible(u, m) && (qs.Get("status") == "" || m.Status == qs.Get("status")) {
 				out = append(out, m)
 			}
 		}

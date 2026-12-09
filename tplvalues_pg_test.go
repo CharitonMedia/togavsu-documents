@@ -431,3 +431,33 @@ func TestPGOpenAPIListsValueEndpoints(t *testing.T) {
 		}
 	}
 }
+
+// The Test with matter page's search narrows the list itself: the core's matter list
+// takes no search text, and the fake ignores q the same way.
+func TestPGTestWithMatterSearch(t *testing.T) {
+	e := newEnv(t)
+	tok := e.tok(e.staff)
+	e.core.AddMatter(fakecore.Matter{Number: "2026-0009", Name: "Other v. Unrelated", PracticeAreaID: e.family})
+	tm := e.uploadTemplate(tok, "Search letter", makeDOCX(t, para("{{ matter.name }}"), nil), nil)
+	all := e.page("/templates/"+tm.ID+"/test", tok)
+	e.want(all, http.StatusOK)
+	if !strings.Contains(all.str(), "Other v. Unrelated") || !strings.Contains(all.str(), "Sample v. Example") {
+		t.Fatalf("a blank search lists every matter: %s", all.Body)
+	}
+	pick := formTo(t, all.str(), "/templates/"+tm.ID+"/test")
+	pick.Fields.Set("q", "sample EXAMPLE")
+	found := e.submit(pick)
+	e.want(found, http.StatusOK)
+	if !strings.Contains(found.str(), "Sample v. Example") || strings.Contains(found.str(), "Other v. Unrelated") {
+		t.Fatalf("search for Sample: %s", found.Body)
+	}
+	pick.Fields.Set("q", "0009")
+	found = e.submit(pick)
+	if !strings.Contains(found.str(), "Other v. Unrelated") || strings.Contains(found.str(), "Sample v. Example") {
+		t.Fatalf("search by number: %s", found.Body)
+	}
+	pick.Fields.Set("q", "nothing-matches")
+	if found = e.submit(pick); !strings.Contains(found.str(), "No matters found.") {
+		t.Fatalf("no match: %s", found.Body)
+	}
+}
