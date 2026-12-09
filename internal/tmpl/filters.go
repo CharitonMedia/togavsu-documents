@@ -1076,26 +1076,89 @@ func fPronoun(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, er
 // Python string helpers.
 
 func pyUpper(s string) string {
-	if !strings.ContainsRune(s, 'ß') {
-		return strings.ToUpper(s)
+	var b strings.Builder
+	for _, r := range s {
+		if m, ok := upperSpecial[r]; ok {
+			b.WriteString(m)
+		} else {
+			b.WriteRune(unicode.ToUpper(r))
+		}
 	}
-	return strings.ToUpper(strings.ReplaceAll(s, "ß", "SS"))
+	return b.String()
 }
 
-func pyLower(s string) string { return strings.ToLower(s) }
+func pyLower(s string) string { return lowerRunes([]rune(s), zero) }
+
+// lowerRunes is Python's str.lower() of rs[from:], with the characters before from
+// still counting for a final sigma, as in Python's capitalize().
+func lowerRunes(rs []rune, from int) string {
+	var b strings.Builder
+	for i := from; i < len(rs); i++ {
+		b.WriteString(lowerAt(rs, i))
+	}
+	return b.String()
+}
+
+// capitalSigma and its two lower-case forms.
+const (
+	capitalSigma = '\u03a3'
+	finalSigma   = '\u03c2'
+	smallSigma   = '\u03c3'
+)
+
+// lowerAt is Python's lower-casing of rs[i] in its place: full mappings, and a capital
+// sigma that ends a word becomes the final form, as CPython's handle_capital_sigma.
+func lowerAt(rs []rune, i int) string {
+	r := rs[i]
+	if m, ok := lowerSpecial[r]; ok {
+		return m
+	}
+	if r != capitalSigma {
+		return string(unicode.ToLower(r))
+	}
+	j := i - 1
+	for j >= zero && caseIgnorable(rs[j]) {
+		j--
+	}
+	final := j >= zero && isCased(rs[j])
+	if final {
+		j = i + 1
+		for j < len(rs) && caseIgnorable(rs[j]) {
+			j++
+		}
+		final = j == len(rs) || !isCased(rs[j])
+	}
+	if final {
+		return string(finalSigma)
+	}
+	return string(smallSigma)
+}
 
 func isCased(r rune) bool {
-	return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r)
+	return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r) ||
+		unicode.Is(unicode.Other_Lowercase, r) || unicode.Is(unicode.Other_Uppercase, r)
+}
+
+// caseIgnorable is Unicode's Case_Ignorable: marks, format characters, modifiers, and
+// the apostrophes, periods and colons that sit inside words.
+func caseIgnorable(r rune) bool {
+	switch r {
+	case '\'', '.', ':', '\u00b7', '\u0387', '\u055f', '\u05f4', '\u2018', '\u2019', '\u2024',
+		'\u2027', '\ufe13', '\ufe52', '\ufe55', '\uff07', '\uff0e', '\uff1a':
+		return true
+	}
+	return unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf, unicode.Lm, unicode.Sk)
 }
 
 // pyTitle is Python's str.title(): a letter after a cased letter is lower-cased,
 // any other letter is title-cased.
 func pyTitle(s string) string {
 	var b strings.Builder
+	rs := []rune(s)
 	prevCased := false
-	for _, r := range s {
+	for i, r := range rs {
 		if prevCased {
-			b.WriteString(lowerRune(r))
+			b.WriteString(lowerAt(rs, i))
 		} else {
 			b.WriteString(titleRune(r))
 		}
@@ -1104,11 +1167,9 @@ func pyTitle(s string) string {
 	return b.String()
 }
 
-func lowerRune(r rune) string { return string(unicode.ToLower(r)) }
-
 func titleRune(r rune) string {
-	if r == 'ß' {
-		return "Ss"
+	if m, ok := titleSpecial[r]; ok {
+		return m
 	}
 	return string(unicode.ToTitle(r))
 }
@@ -1119,8 +1180,8 @@ func pyCapitalize(s string) string {
 	if s == "" {
 		return s
 	}
-	r, n := utf8.DecodeRuneInString(s)
-	return titleRune(r) + strings.ToLower(s[n:])
+	rs := []rune(s)
+	return titleRune(rs[0]) + lowerRunes(rs, one)
 }
 
 // jinjaTitle is Jinja2's title filter: each piece after a run of spaces, hyphens or
