@@ -285,7 +285,7 @@ func (b valueBuilder) attorney() any {
 }
 
 // custom is a record's custom fields keyed by field key: every active field, none when
-// it has no value. Numbers and money are numbers, dates ISO text, yes or no true or
+// it has no value. Numbers are whole numbers or decimals, money a decimal, dates ISO text, yes or no true or
 // false, and the rest text. A redacted value is left out.
 func (b valueBuilder) custom(defs map[string]coreCFDef, values []cfValue) map[string]any {
 	out := map[string]any{}
@@ -312,12 +312,14 @@ func customValue(d coreCFDef, v any) any {
 	}
 	s := strings.TrimSpace(textOf(v))
 	switch d.FieldType {
-	case "number", "money":
-		if n, ok := v.(float64); ok {
-			return number(n)
-		}
+	case "number":
 		if n, err := strconv.ParseFloat(s, float64Bits); err == nil {
 			return number(n)
+		}
+	case "money":
+		// Money is a decimal, as a money answer is.
+		if n, err := strconv.ParseFloat(s, float64Bits); err == nil {
+			return n
 		}
 	case "boolean":
 		if t, ok := v.(bool); ok {
