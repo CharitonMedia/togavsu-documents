@@ -293,15 +293,38 @@ func checkAnswers(qs []Question, ans forms.Answers, owners map[string]Template) 
 	for _, is := range forms.Validate(questionForm(qs), ans, forms.AudienceStaff) {
 		miss(is.Field, issueReason(is))
 	}
+	// Money is kept to cents, at the top level and in each entry of a repeating group,
+	// for every question its condition shows. A group's problem names the entry's path,
+	// as the kit names its other problems: answers.<group>[<n>].<question>.
 	for _, q := range qs {
-		if q.Type != qMoney || !forms.Eval(q.When, ans) {
+		if !forms.Eval(q.When, ans) {
 			continue
 		}
-		if n, ok := ans.Get(q.Name).FloatValue(); ok && math.Abs(n*float64(hundred)-math.Round(n*float64(hundred))) > centSlack {
-			miss(q.Name, "money has at most two decimal places")
+		switch q.Type {
+		case qMoney:
+			if pastCents(ans.Get(q.Name)) {
+				miss(q.Name, moneyReason)
+			}
+		case qGroup:
+			for i, row := range ans.Get(q.Name).RowsValue() {
+				ra := forms.Answers(row)
+				for _, sub := range q.Fields {
+					if sub.Type == qMoney && forms.Eval(sub.When, ra) && pastCents(ra.Get(sub.Name)) {
+						miss(q.Name+"["+strconv.Itoa(i)+"]."+sub.Name, moneyReason)
+					}
+				}
+			}
 		}
 	}
 	return out
+}
+
+const moneyReason = "money has at most two decimal places"
+
+// pastCents is a money answer with more than two decimal places.
+func pastCents(a forms.Answer) bool {
+	n, ok := a.FloatValue()
+	return ok && math.Abs(n*float64(hundred)-math.Round(n*float64(hundred))) > centSlack
 }
 
 func issueReason(is forms.Issue) string {
