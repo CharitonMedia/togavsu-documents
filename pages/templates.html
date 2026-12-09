@@ -78,11 +78,14 @@
 {{define "template"}}{{template "head" .}}
 {{$c := .Context}}{{$d := .Data}}{{$t := $d.T}}
 <p>{{if eq $t.Status "active"}}<span class="tag">Active</span>{{else}}<span class="tag">Archived</span>{{end}}
-<button type="button" data-editor="{{$t.BodyFileID}}">Edit body</button></p>
+<button type="button" data-editor="{{$t.BodyFileID}}">Edit body</button>
+<a href="{{link $c (print "/templates/" $t.ID "/test")}}">Test with matter</a></p>
 <h2>Check template</h2>
 {{with $d.Check}}
 <p>Tokens filled from records: {{range $i, $k := .Known}}{{if $i}}, {{end}}<code>{{$k.Name}}</code> ({{$k.Source}}){{else}}none{{end}}</p>
 <p>Tokens typed on the form: {{range $i, $k := .Manual}}{{if $i}}, {{end}}<code>{{$k}}</code>{{else}}none{{end}}</p>
+<p>Records read as objects: {{range $i, $k := .Objects}}{{if $i}}, {{end}}<code>{{$k}}</code>{{else}}none{{end}}</p>
+<p>Answers read from questions: {{range $i, $k := .Answers}}{{if $i}}, {{end}}<code>answers.{{$k}}</code>{{else}}none{{end}}</p>
 {{if .Problems}}<ul class="problems">{{range .Problems}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if .Slots}}<h3>Slots</h3>
 <form method="post" action="{{prefix}}/api/templates/{{$t.ID}}/slots">
@@ -91,6 +94,8 @@
 <button>Save slots</button>
 </form>{{end}}
 {{end}}
+<h2>Questions</h2>
+{{template "questions_editor" $d.Questions}}
 <h2>Details</h2>
 <form method="post" action="{{prefix}}/api/templates/{{$t.ID}}">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/templates/{{$t.ID}}">
@@ -141,6 +146,9 @@
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/packages/{{$d.P.ID}}">
 <button>{{if eq $d.P.Status "active"}}Archive{{else}}Unarchive{{end}}</button>
 </form>
+<h2>Questions</h2>
+<p><small>The package's own questions come first on the assemble page, then each template's. A name asked twice is asked once.</small></p>
+{{template "questions_editor" $d.Questions}}
 <h2>Templates</h2>
 <ul>{{range $d.All}}<li><code>{{.ID}}</code> {{.Name}}</li>{{end}}</ul>
 {{template "foot" .}}{{end}}
@@ -174,4 +182,56 @@
 {{if .ConfirmName}}<label>Type {{.ConfirmName}} to confirm <input name="confirm_name" required></label>{{end}}
 <button>Release</button>
 </form>{{else}}<p>No trashed files are held.</p>{{end}}
+{{template "foot" .}}{{end}}
+
+{{define "questions_editor"}}<form method="post" action="{{prefix}}{{.Action}}">
+{{template "ctx" .Context}}<input type="hidden" name="_return" value="{{.Return}}">
+<p><small>Questions show on the assemble page after the token inputs. A template reads an answer as answers.name. Answers are used for one run and never stored. To put a question in a repeating group, type the group's name under In group. Leave a name blank to skip that row.</small></p>
+<table><thead><tr><th>Name</th><th>Type</th><th>Label</th><th>Help</th><th>Required</th><th>Choices</th><th>In group</th><th>Only when</th><th>Remove</th></tr></thead><tbody>
+{{range .Rows}}{{$r := .}}<tr>
+<td><input name="q.{{.Index}}.name" value="{{.Name}}" aria-label="Name"></td>
+<td><select name="q.{{.Index}}.type" aria-label="Type">{{range $.Types}}<option value="{{.Key}}"{{if eq .Key $r.Type}} selected{{end}}>{{.Label}}</option>{{end}}</select></td>
+<td><input name="q.{{.Index}}.label" value="{{.Label}}" aria-label="Label"></td>
+<td><input name="q.{{.Index}}.help" value="{{.Help}}" aria-label="Help"></td>
+<td><input type="checkbox" name="q.{{.Index}}.required" value="true"{{if .Required}} checked{{end}} aria-label="Required"></td>
+<td><input name="q.{{.Index}}.options" value="{{.Options}}" aria-label="Choices, comma separated"></td>
+<td><input name="q.{{.Index}}.group" value="{{.Group}}" aria-label="In group"></td>
+<td><input name="q.{{.Index}}.when_field" value="{{.WhenField}}" aria-label="Only when this question"> <select name="q.{{.Index}}.when_op" aria-label="Condition">{{range $.Ops}}<option value="{{.Key}}"{{if eq .Key $r.WhenOp}} selected{{end}}>{{.Label}}</option>{{end}}</select> <input name="q.{{.Index}}.when_value" value="{{.WhenValue}}" aria-label="Value"></td>
+<td>{{if .Name}}<input type="checkbox" name="q.{{.Index}}.remove" value="1" aria-label="Remove">{{end}}</td>
+</tr>{{end}}
+</tbody></table>
+<button>Save questions</button>
+</form>{{end}}
+
+{{define "test_pick"}}{{template "head" .}}
+{{$c := .Context}}{{$t := .Data.T}}
+<p>Pick a matter to fill this template from. The preview is a DOCX for you to look at; it isn't filed and nothing is saved.</p>
+<form method="get" action="{{prefix}}/templates/{{$t.ID}}/test">{{template "ctx" $c}}<input type="search" name="q" value="{{.Data.Q}}" placeholder="Find a matter" aria-label="Find a matter"><button>Find</button></form>
+{{range .Data.Matters}}<p><a href="{{link $c (print "/templates/" $t.ID "/test") "matter_id" .ID}}">{{.Number}} {{.Name}}</a></p>{{else}}<p>No matters found.</p>{{end}}
+<p><a href="{{link $c (print "/templates/" $t.ID)}}">Back to the template</a></p>
+{{template "foot" .}}{{end}}
+
+{{define "test"}}{{template "head" .}}
+{{$c := .Context}}{{$m := .Matter}}{{$a := .Data.A}}{{$in := .Data.In}}{{$t := .Data.T}}
+{{if .Data.Repeating}}<script src="{{prefix}}/static/forms.js" defer></script>{{end}}
+<p>The preview is a DOCX for you to look at. It isn't filed, and nothing you type is saved.</p>
+{{if $a.Refused}}<ul class="problems">{{range $a.Refused}}<li>{{.TemplateName}}: {{.Reason}}</li>{{end}}</ul>{{end}}
+<form method="get" action="{{prefix}}/templates/{{$t.ID}}/test">
+{{template "ctx" $c}}<input type="hidden" name="matter_id" value="{{$m.ID}}">
+{{if $a.NeedsClientChoice}}<label>Client who fills the client tokens <select name="client_contact_id">{{range $a.Clients}}<option value="{{.ContactID}}"{{if eq .ContactID $a.ClientContactID}} selected{{end}}>{{.Name}}{{if .Primary}} (primary){{end}}</option>{{end}}</select></label>{{end}}
+<label>Served party <select name="served_party_id"><option value="">None</option>{{range $a.Parties}}<option value="{{.ID}}"{{if eq .ID $in.ServedPartyID}} selected{{end}}>{{.Name}} ({{.Role}})</option>{{end}}</select></label>
+<label>Filing date <input type="date" name="filing_date" value="{{$in.FilingDate}}"></label>
+<button>Refresh values</button>
+</form>
+<form method="post" action="{{prefix}}/api/templates/{{$t.ID}}/test">
+{{template "ctx" $c}}<input type="hidden" name="_return" value="/templates/{{$t.ID}}/test?matter_id={{$m.ID}}">
+<input type="hidden" name="matter_id" value="{{$m.ID}}">
+<input type="hidden" name="client_contact_id" value="{{$a.ClientContactID}}">
+<input type="hidden" name="served_party_id" value="{{$in.ServedPartyID}}">
+<input type="hidden" name="filing_date" value="{{$in.FilingDate}}">
+{{template "token_rows" .Data}}
+{{with .Data.Questions}}<h2>Questions</h2>{{.}}{{end}}
+<button>Make preview</button>
+</form>
+<p><a href="{{link $c (print "/templates/" $t.ID "/test")}}">Pick another matter</a> <a href="{{link $c (print "/templates/" $t.ID)}}">Back to the template</a></p>
 {{template "foot" .}}{{end}}

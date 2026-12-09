@@ -25,6 +25,7 @@ func (s *Server) routes() []route {
 		{Method: "GET", Path: "/templates", Summary: "Templates tab", Page: true, h: s.templatesPage},
 		{Method: "GET", Path: "/templates/new", Summary: "New template form", Page: true, h: s.newTemplatePage},
 		{Method: "GET", Path: "/templates/{id}", Summary: "Template page", Page: true, h: s.templatePage},
+		{Method: "GET", Path: "/templates/{id}/test", Summary: "Test with matter: pick a matter and answers", Page: true, h: s.testPage},
 		{Method: "GET", Path: "/components/{id}", Summary: "Component page", Page: true, h: s.componentPage},
 		{Method: "GET", Path: "/packages/{id}", Summary: "Package page", Page: true, h: s.packagePage},
 		{Method: "GET", Path: "/drafts", Summary: "Drafts tab", Page: true, h: s.draftsPage},
@@ -52,6 +53,9 @@ func (s *Server) routes() []route {
 		{Method: "POST", Path: "/api/templates/{id}/unarchive", Summary: "Unarchive a template", h: s.setStatus("templates", statusActive)},
 		{Method: "GET", Path: "/api/templates/{id}/check", Summary: "Check template: tokens, slots and component problems", h: s.checkTemplateHandler},
 		{Method: "POST", Path: "/api/templates/{id}/slots", Summary: "Save slot mappings (slots.<name>=component id); every slot must be mapped", h: s.saveSlots},
+		{Method: "GET", Path: "/api/templates/{id}/questions", Summary: "The template's questions", h: s.getQuestions("templates")},
+		{Method: "POST", Path: "/api/templates/{id}/questions", Summary: "Replace the template's questions: JSON {questions: [{name, type, label, help, required, options, when, fields}]} or the page's q.<n>.<part> rows", h: s.saveQuestions("templates")},
+		{Method: "POST", Path: "/api/templates/{id}/test", Summary: "Test with matter: fill the template on matter_id (values.<token>, answers) and return a preview DOCX that is filed nowhere", h: s.previewAPI},
 		{Method: "POST", Path: "/api/components", Summary: "Create a component: mode upload (multipart file) or blank", h: s.createComponent},
 		{Method: "GET", Path: "/api/components/{id}", Summary: "Get a component", h: s.getComponent},
 		{Method: "PATCH", Path: "/api/components/{id}", Summary: "Edit a component", h: s.updateComponent},
@@ -64,11 +68,13 @@ func (s *Server) routes() []route {
 		{Method: "POST", Path: "/api/packages/{id}", Summary: "Edit a package (form post)", h: s.updatePackage},
 		{Method: "POST", Path: "/api/packages/{id}/archive", Summary: "Archive a package", h: s.setStatus("packages", statusArchived)},
 		{Method: "POST", Path: "/api/packages/{id}/unarchive", Summary: "Unarchive a package", h: s.setStatus("packages", statusActive)},
+		{Method: "GET", Path: "/api/packages/{id}/questions", Summary: "The package's own questions", h: s.getQuestions("packages")},
+		{Method: "POST", Path: "/api/packages/{id}/questions", Summary: "Replace the package's own questions (same body as a template's)", h: s.saveQuestions("packages")},
 
 		// Generate.
 		{Method: "GET", Path: "/api/matters/{matter_id}/pickers", Summary: "Active templates and packages for the matter's practice area", h: s.pickersAPI},
 		{Method: "GET", Path: "/api/matters/{matter_id}/assemble", Summary: "Resolve every token of a template or package on the matter", h: s.assembleAPI},
-		{Method: "POST", Path: "/api/matters/{matter_id}/generate", Summary: "Generate drafts from a template or package (values.<token> for typed values)", h: s.generateAPI},
+		{Method: "POST", Path: "/api/matters/{matter_id}/generate", Summary: "Generate drafts from a template or package (values.<token> for typed values; answers, never stored, for questions)", h: s.generateAPI},
 		{Method: "GET", Path: "/api/matters/{matter_id}/runs", Summary: "The matter's generation runs, newest first", h: s.runsAPI},
 		{Method: "POST", Path: "/api/runs/{id}/retry-pdf", Summary: "Retry the PDFs of a pdf_failed run", h: s.retryPDF},
 

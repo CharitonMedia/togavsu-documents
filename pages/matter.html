@@ -31,6 +31,7 @@
 
 {{define "assemble"}}{{template "head" .}}
 {{$c := .Context}}{{$m := .Matter}}{{$a := .Data.A}}{{$in := .Data.In}}
+{{if .Data.Repeating}}<script src="{{prefix}}/static/forms.js" defer></script>{{end}}
 {{if $a.Note}}<p class="note">{{$a.Note}}</p>{{end}}
 <p>Templates: {{range $i, $t := $a.Templates}}{{if $i}}, {{end}}{{$t.Name}}{{end}}</p>
 {{if $a.Refused}}<ul class="problems">{{range $a.Refused}}<li>{{.TemplateName}}: {{.Reason}}</li>{{end}}</ul>{{end}}
@@ -48,15 +49,18 @@
 <input type="hidden" name="client_contact_id" value="{{$a.ClientContactID}}">
 <input type="hidden" name="served_party_id" value="{{$in.ServedPartyID}}">
 <input type="hidden" name="filing_date" value="{{$in.FilingDate}}">
-<table><thead><tr><th>Token</th><th>Value</th><th>Source</th></tr></thead><tbody>
-{{range $a.Tokens}}<tr><td><code>{{.Name}}</code></td>
-<td>{{if eq .Name "document_title"}}<input name="document_title" value="{{$in.DocumentTitle}}" placeholder="{{.Value}}">{{else if .NeedsInput}}<input name="values.{{.Name}}" required>{{else}}{{.Value}}{{end}}</td>
-<td>{{.Source}}</td></tr>{{end}}
-</tbody></table>
-<p><small>Typed values go into the drafts only. They are never stored by this module.</small></p>
+{{template "token_rows" .Data}}
+{{with .Data.Questions}}<h2>Questions</h2>{{.}}{{end}}
+<p><small>Typed values and answers go into the drafts only. They are never stored by this module.</small></p>
 <button>Generate</button>
 </form>
 {{template "foot" .}}{{end}}
+
+{{define "token_rows"}}{{$a := .A}}{{$in := .In}}<table><thead><tr><th>Token</th><th>Value</th><th>Source</th></tr></thead><tbody>
+{{range $a.Tokens}}<tr><td><code>{{.Name}}</code></td>
+<td>{{if eq .Name "document_title"}}<input name="document_title" value="{{$in.DocumentTitle}}" placeholder="{{.Value}}">{{else if .NeedsInput}}<input name="values.{{.Name}}" required>{{else}}{{.Value}}{{end}}</td>
+<td>{{.Source}}</td></tr>{{end}}
+</tbody></table>{{end}}
 
 {{define "drafts"}}{{template "head" .}}
 {{$c := .Context}}{{$d := .Data}}{{$g := .Grants}}{{$mid := ""}}{{with .Matter}}{{$mid = .ID}}{{end}}

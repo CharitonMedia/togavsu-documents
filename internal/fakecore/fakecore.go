@@ -83,6 +83,7 @@ type Matter struct {
 	CountyID                  *string        `json:"county_id"`
 	ClientPosition            string         `json:"client_position"`
 	ResponsibleAttorneyUserID *string        `json:"responsible_attorney_user_id"`
+	OpenedOn                  *string        `json:"opened_on"`
 	CustomFields              []CustomValue  `json:"custom_fields"`
 	Wall                      []string       `json:"-"`
 	Extra                     map[string]any `json:"-"`
@@ -97,12 +98,42 @@ type CustomValue struct {
 
 // Contact is a core contact.
 type Contact struct {
-	ID           string        `json:"id"`
-	FullName     string        `json:"full_name"`
-	GivenName    string        `json:"given_name"`
-	FamilyName   string        `json:"family_name"`
-	AlsoKnownAs  []string      `json:"also_known_as"`
-	CustomFields []CustomValue `json:"custom_fields"`
+	ID               string        `json:"id"`
+	Kind             string        `json:"kind"`
+	FullName         string        `json:"full_name"`
+	GivenName        string        `json:"given_name"`
+	MiddleName       string        `json:"middle_name"`
+	FamilyName       string        `json:"family_name"`
+	Suffix           string        `json:"suffix"`
+	OrganizationName string        `json:"organization_name"`
+	PreferredName    string        `json:"preferred_name"`
+	AlsoKnownAs      []string      `json:"also_known_as"`
+	DateOfBirth      string        `json:"date_of_birth"`
+	CustomFields     []CustomValue `json:"custom_fields"`
+	// Identifier is the attorney-only SSN or EIN. As in the core, only an attorney or
+	// an admin reads it; anyone else gets null.
+	Identifier string `json:"-"`
+	// Hidden makes the contact a 404 for every viewer, as a contact the viewer can't
+	// reach under a wall is.
+	Hidden bool `json:"-"`
+}
+
+// Email is a contact's email address.
+type Email struct {
+	ID          string  `json:"id"`
+	ContactID   string  `json:"contact_id"`
+	Email       string  `json:"email"`
+	Primary     bool    `json:"primary"`
+	EffectiveTo *string `json:"effective_to"`
+}
+
+// Phone is a contact's phone number.
+type Phone struct {
+	ID          string  `json:"id"`
+	ContactID   string  `json:"contact_id"`
+	E164        string  `json:"e164"`
+	Primary     bool    `json:"primary"`
+	EffectiveTo *string `json:"effective_to"`
 }
 
 // Address is a contact address.
@@ -236,6 +267,8 @@ type Core struct {
 	Matters       map[string]*Matter
 	Contacts      map[string]*Contact
 	Addresses     map[string]*Address
+	Emails        []*Email
+	Phones        []*Phone
 	Parties       map[string]*Party
 	Counties      map[string]string
 	PracticeAreas map[string]string
@@ -359,6 +392,24 @@ func (c *Core) AddContact(k Contact) *Contact {
 	c.Contacts[k.ID] = &k
 	c.insert("contacts", k.ID)
 	return &k
+}
+
+// AddEmail adds an email address.
+func (c *Core) AddEmail(e Email) *Email {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e.ID = c.ID()
+	c.Emails = append(c.Emails, &e)
+	return &e
+}
+
+// AddPhone adds a phone number.
+func (c *Core) AddPhone(p Phone) *Phone {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p.ID = c.ID()
+	c.Phones = append(c.Phones, &p)
+	return &p
 }
 
 // AddAddress adds an address.
@@ -743,8 +794,8 @@ func (c *Core) route(q *req, method, path string) (int, any, []byte, error) {
 	case method == "GET" && path == "/api/v1/matters":
 		var out []*Matter
 		for _, m := range c.Matters {
-			if c.matterVisible(u, m) && (qs.Get("status") == "" || m.Status == qs.Get("status")) &&
-				(qs.Get("q") == "" || strings.Contains(strings.ToLower(m.Name+" "+m.Number), strings.ToLower(qs.Get("q")))) {
+			// As in the core, the list takes no search text: q is ignored.
+			if c.matterVisible(u, m) && (qs.Get("status") == "" || m.Status == qs.Get("status")) {
 				out = append(out, m)
 			}
 		}
@@ -774,10 +825,33 @@ func (c *Core) route(q *req, method, path string) (int, any, []byte, error) {
 		return http.StatusOK, list(out), nil, nil
 	case method == "GET" && strings.HasPrefix(path, "/api/v1/contacts/"):
 		k, ok := c.Contacts[seg(path, segID)]
-		if !ok || !u.firm() {
+		if !ok || !u.firm() || k.Hidden {
 			return 0, nil, nil, errNotFound
 		}
-		return http.StatusOK, k, nil, nil
+		doc := map[string]any{}
+		b, _ := json.Marshal(k)
+		_ = json.Unmarshal(b, &doc)
+		doc["identifier"] = nil
+		if k.Identifier != "" && u.has("attorney", "admin") {
+			doc["identifier"] = k.Identifier
+		}
+		return http.StatusOK, doc, nil, nil
+	case method == "GET" && path == "/api/v1/contact-emails":
+		out := []*Email{}
+		for _, e := range c.Emails {
+			if e.ContactID == qs.Get("contact_id") {
+				out = append(out, e)
+			}
+		}
+		return http.StatusOK, list(out), nil, nil
+	case method == "GET" && path == "/api/v1/contact-phones":
+		out := []*Phone{}
+		for _, p := range c.Phones {
+			if p.ContactID == qs.Get("contact_id") {
+				out = append(out, p)
+			}
+		}
+		return http.StatusOK, list(out), nil, nil
 	case method == "GET" && path == "/api/v1/contact-addresses":
 		var out []*Address
 		for _, a := range c.Addresses {

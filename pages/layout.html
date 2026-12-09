@@ -36,6 +36,7 @@
 {{else}}<h1>That didn't work</h1>
 <p class="problem">{{index .Body "message"}}</p>
 {{with index .Body "missing"}}<ul class="problems">{{range .}}<li>{{.TemplateName}}{{if .Token}}: {{.Token}}{{end}} ({{.Reason}})</li>{{end}}</ul>{{end}}
+{{with index .Body "problems"}}<ul class="problems">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
 <p><a href="javascript:history.back()">Go back</a></p>
 {{end}}
 </main>

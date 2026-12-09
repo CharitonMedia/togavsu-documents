@@ -44,3 +44,20 @@ var (
 	runsMatterRows = ten
 	runsRecentRows = five
 )
+
+var (
+	// hundred: cents in a dollar, for money answers kept to two decimal places.
+	hundred = ten * ten
+	// centSlack: how far a money answer times a hundred may sit from a whole number and
+	// still count as whole cents, for decimal rounding in float64.
+	centSlack = float64(one) / float64(hundred*hundred*hundred)
+	// maxExactInt: float64 holds every whole number below 2^53 exactly; a whole number
+	// answer below it is written as an integer.
+	maxExactInt = float64(int64(one) << (five*ten + three))
+)
+
+// paraWords: an undefined name is reported with the first eight words of its paragraph.
+var paraWords = two * two * two
+
+// maxBody: a JSON run request is read up to 8 MiB, the same bound bind uses.
+var maxBody = int64(one) << (ten + ten + three)

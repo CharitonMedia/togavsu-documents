@@ -230,6 +230,7 @@ type coreMatter struct {
 	CountyID                  *string   `json:"county_id"`
 	ClientPosition            string    `json:"client_position"`
 	ResponsibleAttorneyUserID *string   `json:"responsible_attorney_user_id"`
+	OpenedOn                  *string   `json:"opened_on"`
 	CustomFields              []cfValue `json:"custom_fields"`
 }
 
@@ -243,12 +244,35 @@ type coreParty struct {
 }
 
 type coreContact struct {
-	ID           string    `json:"id"`
-	FullName     string    `json:"full_name"`
-	GivenName    string    `json:"given_name"`
-	FamilyName   string    `json:"family_name"`
-	AlsoKnownAs  []string  `json:"also_known_as"`
-	CustomFields []cfValue `json:"custom_fields"`
+	ID               string    `json:"id"`
+	Kind             string    `json:"kind"`
+	FullName         string    `json:"full_name"`
+	GivenName        string    `json:"given_name"`
+	MiddleName       string    `json:"middle_name"`
+	FamilyName       string    `json:"family_name"`
+	Suffix           string    `json:"suffix"`
+	OrganizationName string    `json:"organization_name"`
+	PreferredName    string    `json:"preferred_name"`
+	AlsoKnownAs      []string  `json:"also_known_as"`
+	DateOfBirth      string    `json:"date_of_birth"`
+	CustomFields     []cfValue `json:"custom_fields"`
+	// Identifier is attorney-only: the core sends it only to a viewer who may read it,
+	// as text or as {"redacted": false, "value": ...}. It is read for one run and never
+	// stored or logged.
+	Identifier json.RawMessage `json:"identifier"`
+}
+
+// coreEmail and corePhone are a contact's dated email addresses and phone numbers.
+type coreEmail struct {
+	Email       string  `json:"email"`
+	Primary     bool    `json:"primary"`
+	EffectiveTo *string `json:"effective_to"`
+}
+
+type corePhone struct {
+	E164        string  `json:"e164"`
+	Primary     bool    `json:"primary"`
+	EffectiveTo *string `json:"effective_to"`
 }
 
 type coreAddress struct {
@@ -275,12 +299,13 @@ type coreCFDef struct {
 }
 
 type firmProfile struct {
-	Name     string `json:"name"`
-	Address  string `json:"address"`
-	Phone    string `json:"phone"`
-	Email    string `json:"email"`
-	Website  string `json:"website"`
-	TimeZone string `json:"time_zone"`
+	Name      string `json:"name"`
+	ShortName string `json:"short_name"`
+	Address   string `json:"address"`
+	Phone     string `json:"phone"`
+	Email     string `json:"email"`
+	Website   string `json:"website"`
+	TimeZone  string `json:"time_zone"`
 }
 
 type dirUser struct {
