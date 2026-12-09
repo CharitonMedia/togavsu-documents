@@ -478,8 +478,8 @@ func (p *parser) parseTuple(condexpr bool, extraEnds []string, explicitParens bo
 }
 
 func (p *parser) prevEnd() int {
-	if p.i == 0 {
-		return 0
+	if p.i == zero {
+		return zero
 	}
 	return p.toks[p.i-1].end
 }
@@ -594,7 +594,7 @@ func (p *parser) parseConcat() Expr {
 	for p.skipOp("~") {
 		items = append(items, p.parseMath2())
 	}
-	if len(items) == 1 {
+	if len(items) == one {
 		return items[0]
 	}
 	return &Concat{Span: Span{start, p.prevEnd()}, Items: items}
@@ -742,7 +742,7 @@ func (p *parser) parseSubscript(x Expr, start int) Expr {
 		p.next()
 		switch a.kind {
 		case tName:
-			if n, ok := x.(*Name); ok && n.Name == "loop" && p.loops > 0 && !loopAttrs[a.val] {
+			if n, ok := x.(*Name); ok && n.Name == "loop" && p.loops > zero && !loopAttrs[a.val] {
 				p.record(KindRefused, a.pos, "loop."+a.val, "loop."+a.val+" isn't supported; use loop.index, loop.index0, loop.first, loop.last or loop.length")
 			}
 			return &Getattr{Span: Span{start, p.prevEnd()}, X: x, Attr: a.val}
@@ -760,7 +760,7 @@ func (p *parser) parseSubscript(x Expr, start int) Expr {
 	}
 	p.expectOp("]")
 	var idx Expr
-	if len(args) == 1 {
+	if len(args) == one {
 		idx = args[0]
 	} else {
 		idx = &TupleLit{Span: Span{t.pos, p.prevEnd()}, Items: args}
@@ -782,14 +782,14 @@ func (p *parser) parseSubscribed() Expr {
 		parts[0] = x
 	}
 	if !p.isOp(":") && !p.isOp("]") && !p.isOp(",") {
-		parts[1] = p.parseExpression(true)
+		parts[one] = p.parseExpression(true)
 	}
 	if p.skipOp(":") {
 		if !p.isOp("]") && !p.isOp(",") {
-			parts[2] = p.parseExpression(true)
+			parts[two] = p.parseExpression(true)
 		}
 	}
-	return &SliceExpr{Span: Span{start, p.prevEnd()}, Start: parts[0], Stop: parts[1], Step: parts[2]}
+	return &SliceExpr{Span: Span{start, p.prevEnd()}, Start: parts[0], Stop: parts[one], Step: parts[two]}
 }
 
 func (p *parser) parseCallArgs() ([]Expr, []Kwarg) {

@@ -274,7 +274,7 @@ func repr(v Value) (string, error) {
 		}
 		return "False", nil
 	case int64:
-		return strconv.FormatInt(x, 10), nil
+		return strconv.FormatInt(x, ten), nil
 	case float64:
 		return pyFloatRepr(x), nil
 	case string:
@@ -284,7 +284,7 @@ func repr(v Value) (string, error) {
 		return "[" + s + "]", err
 	case Tuple:
 		s, err := reprItems([]Value(x))
-		if len(x) == 1 {
+		if len(x) == one {
 			s += ","
 		}
 		return "(" + s + ")", err
@@ -328,7 +328,7 @@ func reprDict(d *Dict) (string, error) {
 // pyStrRepr quotes a string the way Python's repr does.
 func pyStrRepr(s string) string {
 	q := byte('\'')
-	if strings.IndexByte(s, '\'') >= 0 && strings.IndexByte(s, '"') < 0 {
+	if strings.IndexByte(s, '\'') >= zero && strings.IndexByte(s, '"') < zero {
 		q = '"'
 	}
 	var b strings.Builder
@@ -344,15 +344,15 @@ func pyStrRepr(s string) string {
 			b.WriteString(`\n`)
 		case r == '\r':
 			b.WriteString(`\r`)
-		case r < 0x20 || r == 0x7f:
+		case r < ' ' || r == '\x7f':
 			fmt.Fprintf(&b, `\x%02x`, r)
-		case r < 0x7f:
+		case r < '\x7f':
 			b.WriteRune(r)
 		case !pyPrintable(r):
 			switch {
-			case r <= 0xff:
+			case r <= '\u00ff':
 				fmt.Fprintf(&b, `\x%02x`, r)
-			case r <= 0xffff:
+			case r <= '\uffff':
 				fmt.Fprintf(&b, `\u%04x`, r)
 			default:
 				fmt.Fprintf(&b, `\U%08x`, r)
@@ -379,44 +379,44 @@ func pyPrintable(r rune) bool {
 // same, in fixed notation for exponents -4 to 15 and scientific notation otherwise.
 func pyFloatRepr(f float64) string {
 	switch {
-	case math.IsInf(f, 1):
+	case math.IsInf(f, one):
 		return "inf"
 	case math.IsInf(f, -1):
 		return "-inf"
 	case math.IsNaN(f):
 		return "nan"
-	case f == 0:
+	case f == zero:
 		if math.Signbit(f) {
 			return "-0.0"
 		}
 		return "0.0"
 	}
-	e := strconv.FormatFloat(f, 'e', -1, 64) // -d.dddde±XX
+	e := strconv.FormatFloat(f, 'e', -1, sixtyFour) // -d.dddde±XX
 	neg := false
 	if e[0] == '-' {
 		neg = true
-		e = e[1:]
+		e = e[one:]
 	}
 	mant, expS, _ := strings.Cut(e, "e")
 	exp, _ := strconv.Atoi(expS)
-	dig := strings.Replace(mant, ".", "", 1)
+	dig := strings.Replace(mant, ".", "", one)
 	var out string
-	if exp < -4 || exp >= 16 {
-		out = dig[:1]
-		if len(dig) > 1 {
-			out += "." + dig[1:]
+	if exp < -4 || exp >= sixteen {
+		out = dig[:one]
+		if len(dig) > one {
+			out += "." + dig[one:]
 		}
 		sign := "+"
-		if exp < 0 {
+		if exp < zero {
 			sign = "-"
 			exp = -exp
 		}
 		es := strconv.Itoa(exp)
-		if len(es) < 2 {
+		if len(es) < two {
 			es = "0" + es
 		}
 		out += "e" + sign + es
-	} else if exp < 0 {
+	} else if exp < zero {
 		out = "0." + strings.Repeat("0", -exp-1) + dig
 	} else {
 		if len(dig) <= exp+1 {
@@ -439,9 +439,9 @@ func truth(v Value) (bool, error) {
 	case bool:
 		return x, nil
 	case int64:
-		return x != 0, nil
+		return x != zero, nil
 	case float64:
-		return x != 0, nil
+		return x != zero, nil
 	case string:
 		return x != "", nil
 	case List:
@@ -449,7 +449,7 @@ func truth(v Value) (bool, error) {
 	case Tuple:
 		return len(x) > 0, nil
 	case *Dict:
-		return x.Len() > 0, nil
+		return x.Len() > zero, nil
 	case *Undefined:
 		if x.Lenient {
 			return false, nil
@@ -466,7 +466,7 @@ func asInt(v Value) (int64, bool) {
 		return x, true
 	case bool:
 		if x {
-			return 1, true
+			return one, true
 		}
 		return 0, true
 	}
@@ -512,7 +512,7 @@ func pyEq(a, b Value) (bool, error) {
 		if aok && bok {
 			return ai == bi, nil
 		}
-		return numCmp(a, b) == 0, nil
+		return numCmp(a, b) == zero, nil
 	}
 	switch x := a.(type) {
 	case NoneType:
@@ -578,14 +578,14 @@ func numCmp(a, b Value) int {
 		case ai < bi:
 			return -1
 		case ai > bi:
-			return 1
+			return one
 		}
-		return 0
+		return zero
 	}
 	af, _ := asNum(a)
 	bf, _ := asNum(b)
 	if math.IsNaN(af) || math.IsNaN(bf) {
-		return 2 // unordered
+		return two // unordered
 	}
 	if aok || bok {
 		// Exact comparison of an int with a float.
@@ -610,14 +610,14 @@ func numCmp(a, b Value) int {
 	case af < bf:
 		return -1
 	case af > bf:
-		return 1
+		return one
 	}
-	return 0
+	return zero
 }
 
 func infCmp(f float64) int {
-	if f > 0 {
-		return 1
+	if f > zero {
+		return one
 	}
 	return -1
 }
@@ -631,18 +631,18 @@ func pyCompare(op string, a, b Value) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if c == 2 {
+	if c == two {
 		return false, nil
 	}
 	switch op {
 	case "<":
-		return c < 0, nil
+		return c < zero, nil
 	case ">":
-		return c > 0, nil
+		return c > zero, nil
 	case "<=":
-		return c <= 0, nil
+		return c <= zero, nil
 	case ">=":
-		return c >= 0, nil
+		return c >= zero, nil
 	}
 	return false, nil
 }
@@ -682,7 +682,7 @@ func seqOrder(op string, x, y []Value) (int, error) {
 	case len(x) < len(y):
 		return -1, nil
 	case len(x) > len(y):
-		return 1, nil
+		return one, nil
 	}
 	return 0, nil
 }
@@ -794,4 +794,4 @@ func pyLen(v Value) (int, bool, error) {
 	return 0, false, nil
 }
 
-func itoa(i int64) string { return strconv.FormatInt(i, 10) }
+func itoa(i int64) string { return strconv.FormatInt(i, ten) }

@@ -59,7 +59,7 @@ func init() {
 		"join":        {params: []param{p("d", ""), p("attribute", none)}, fn: fJoin},
 		"first":       {fn: fFirst},
 		"last":        {fn: fLast},
-		"int":         {params: []param{p("default", int64(0)), p("base", int64(10))}, fn: fInt},
+		"int":         {params: []param{p("default", int64(0)), p("base", int64(ten))}, fn: fInt},
 		"float":       {params: []param{p("default", 0.0)}, fn: fFloat},
 		"string":      {fn: strFilter(func(s string) string { return s })},
 		"list":        {fn: fList},
@@ -152,7 +152,7 @@ func strFilter(f func(string) string) filterFunc {
 
 // fDefault is DocForge's none-aware default.
 func fDefault(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error) {
-	v, def, boolean := a[0], a[1], a[2]
+	v, def, boolean := a[0], a[one], a[two]
 	if _, ok := v.(*Undefined); ok {
 		return def, nil
 	}
@@ -196,7 +196,7 @@ func fTrim(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error
 	if err != nil {
 		return nil, err
 	}
-	return pyStrip(s, a[1])
+	return pyStrip(s, a[one])
 }
 
 func pyStrip(s string, chars Value) (Value, error) {
@@ -218,15 +218,15 @@ func fJoin(ev *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, erro
 	if err != nil {
 		return nil, err
 	}
-	if _, isNone := a[2].(NoneType); !isNone {
-		get := attrGetter(a[2], nil)
+	if _, isNone := a[two].(NoneType); !isNone {
+		get := attrGetter(a[two], nil)
 		for i, it := range items {
 			if items[i], err = get(it); err != nil {
 				return nil, err
 			}
 		}
 	}
-	sep, err := toStr(a[1])
+	sep, err := toStr(a[one])
 	if err != nil {
 		return nil, err
 	}
@@ -290,32 +290,32 @@ func pyIntFromString(s string, base int64) (int64, bool) {
 	neg := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		neg = s[0] == '-'
-		s = s[1:]
+		s = s[one:]
 	}
 	b := int(base)
 	low := strings.ToLower(s)
-	if len(low) > 1 && low[0] == '0' && (base == 0 || base == 2 || base == 8 || base == 16) {
-		switch low[1] {
+	if len(low) > one && low[0] == '0' && (base == zero || base == two || base == eight || base == sixteen) {
+		switch low[one] {
 		case 'b':
-			if base == 0 || base == 2 {
-				b, s = 2, s[2:]
+			if base == zero || base == two {
+				b, s = two, s[two:]
 			}
 		case 'o':
-			if base == 0 || base == 8 {
-				b, s = 8, s[2:]
+			if base == zero || base == eight {
+				b, s = eight, s[two:]
 			}
 		case 'x':
-			if base == 0 || base == 16 {
-				b, s = 16, s[2:]
+			if base == zero || base == sixteen {
+				b, s = sixteen, s[two:]
 			}
 		}
 		if b != int(base) && strings.HasPrefix(s, "_") {
-			s = s[1:]
+			s = s[one:]
 		}
 	}
-	if b == 0 {
-		b = 10
-		if len(s) > 1 && s[0] == '0' && strings.Trim(s, "0_") != "" {
+	if b == zero {
+		b = ten
+		if len(s) > one && s[0] == '0' && strings.Trim(s, "0_") != "" {
 			return 0, false
 		}
 	}
@@ -325,7 +325,7 @@ func pyIntFromString(s string, base int64) (int64, bool) {
 	s = strings.ReplaceAll(s, "_", "")
 	var digits strings.Builder
 	for _, r := range s {
-		if d := unicode.ToLower(r); unicode.IsDigit(r) && r > 0x7f {
+		if d := unicode.ToLower(r); unicode.IsDigit(r) && r > '\x7f' {
 			digits.WriteByte(byte('0' + digitValue(d)))
 		} else {
 			digits.WriteRune(r)
@@ -363,11 +363,11 @@ func pyFloatFromString(s string) (float64, bool) {
 	}
 	switch l {
 	case "inf", "infinity":
-		if strings.Count(s[:len(s)-len(l)], "+")+strings.Count(s[:len(s)-len(l)], "-") <= 1 {
+		if strings.Count(s[:len(s)-len(l)], "+")+strings.Count(s[:len(s)-len(l)], "-") <= one {
 			return math.Inf(int(sign)), true
 		}
 	case "nan":
-		if len(s)-len(l) <= 1 {
+		if len(s)-len(l) <= one {
 			return math.NaN(), true
 		}
 	}
@@ -419,13 +419,13 @@ func toPyFloat(v Value) (float64, bool, error) {
 }
 
 func fInt(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error) {
-	base, ok := asInt(a[2])
+	base, ok := asInt(a[two])
 	if !ok {
 		return nil, typeErr("the int filter's base must be a number")
 	}
-	if _, isStr := a[0].(string); !isStr && base != 10 {
+	if _, isStr := a[0].(string); !isStr && base != ten {
 		// int(value) ignores the base for anything but text.
-		base = 10
+		base = ten
 	}
 	n, ok, err := toPyInt(a[0], base)
 	if err != nil {
@@ -439,14 +439,14 @@ func fInt(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error)
 		return nil, err
 	}
 	if !ok {
-		return a[1], nil
+		return a[one], nil
 	}
-	n, ok, err = toPyInt(f, 10)
+	n, ok, err = toPyInt(f, ten)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return a[1], nil
+		return a[one], nil
 	}
 	return n, nil
 }
@@ -457,7 +457,7 @@ func fFloat(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, erro
 		return nil, err
 	}
 	if !ok {
-		return a[1], nil
+		return a[one], nil
 	}
 	return f, nil
 }
@@ -472,35 +472,35 @@ func fList(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error
 
 // pyRoundFloat is Python's round(x, ndigits) for a float.
 func pyRoundFloat(x float64, nd int64) float64 {
-	if math.IsInf(x, 0) || math.IsNaN(x) || x == 0 || nd > 22 {
+	if math.IsInf(x, 0) || math.IsNaN(x) || x == zero || nd > twentyTwo {
 		return x
 	}
 	if nd < -308 {
-		return math.Copysign(0, x)
+		return math.Copysign(zero, x)
 	}
 	r := new(big.Rat).SetFloat64(x)
-	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(abs64(nd)), nil))
-	if nd >= 0 {
+	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(ten), big.NewInt(abs64(nd)), nil))
+	if nd >= zero {
 		r.Mul(r, scale)
 	} else {
 		r.Quo(r, scale)
 	}
 	n := roundHalfEven(r)
 	out := new(big.Rat).SetInt(n)
-	if nd >= 0 {
+	if nd >= zero {
 		out.Quo(out, scale)
 	} else {
 		out.Mul(out, scale)
 	}
 	f, _ := out.Float64()
-	if f == 0 {
-		return math.Copysign(0, x)
+	if f == zero {
+		return math.Copysign(zero, x)
 	}
 	return f
 }
 
 func abs64(n int64) int64 {
-	if n < 0 {
+	if n < zero {
 		return -n
 	}
 	return n
@@ -510,24 +510,24 @@ func abs64(n int64) int64 {
 func roundHalfEven(r *big.Rat) *big.Int {
 	num, den := r.Num(), r.Denom()
 	q, m := new(big.Int).DivMod(num, den, new(big.Int)) // floor for den > 0
-	twice := new(big.Int).Mul(m, big.NewInt(2))
+	twice := new(big.Int).Mul(m, big.NewInt(two))
 	switch twice.Cmp(den) {
-	case 1:
-		q.Add(q, big.NewInt(1))
-	case 0:
-		if q.Bit(0) == 1 {
-			q.Add(q, big.NewInt(1))
+	case one:
+		q.Add(q, big.NewInt(one))
+	case zero:
+		if q.Bit(zero) == one {
+			q.Add(q, big.NewInt(one))
 		}
 	}
 	return q
 }
 
 func fRound(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error) {
-	prec, ok := asInt(a[1])
+	prec, ok := asInt(a[one])
 	if !ok {
 		return nil, typeErr("the round filter's precision must be a whole number")
 	}
-	method, _ := a[2].(string)
+	method, _ := a[two].(string)
 	if method != "common" && method != "ceil" && method != "floor" {
 		return nil, typeErr("the round filter's method must be common, ceil or floor")
 	}
@@ -536,12 +536,12 @@ func fRound(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, erro
 	}
 	if method == "common" {
 		if n, ok := asInt(a[0]); ok {
-			if prec >= 0 {
+			if prec >= zero {
 				return n, nil
 			}
-			r := new(big.Rat).SetFrac(big.NewInt(n), new(big.Int).Exp(big.NewInt(10), big.NewInt(-prec), nil))
+			r := new(big.Rat).SetFrac(big.NewInt(n), new(big.Int).Exp(big.NewInt(ten), big.NewInt(-prec), nil))
 			q := roundHalfEven(r)
-			q.Mul(q, new(big.Int).Exp(big.NewInt(10), big.NewInt(-prec), nil))
+			q.Mul(q, new(big.Int).Exp(big.NewInt(ten), big.NewInt(-prec), nil))
 			if !q.IsInt64() {
 				return nil, overflow()
 			}
@@ -556,7 +556,7 @@ func fRound(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, erro
 	if !ok {
 		return nil, unsupported("*", a[0], int64(0))
 	}
-	scale := math.Pow(10, float64(prec))
+	scale := math.Pow(ten, float64(prec))
 	if method == "ceil" {
 		return math.Ceil(f*scale) / scale, nil
 	}
@@ -568,7 +568,7 @@ func fAbs(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error)
 		return nil, err
 	}
 	if n, ok := asInt(a[0]); ok {
-		if n < 0 {
+		if n < zero {
 			if n == math.MinInt64 {
 				return nil, overflow()
 			}
@@ -587,17 +587,17 @@ func fReplace(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, er
 	if err != nil {
 		return nil, err
 	}
-	old, err := toStr(a[1])
+	old, err := toStr(a[one])
 	if err != nil {
 		return nil, err
 	}
-	nw, err := toStr(a[2])
+	nw, err := toStr(a[two])
 	if err != nil {
 		return nil, err
 	}
 	count := int64(-1)
-	if _, isNone := a[3].(NoneType); !isNone {
-		c, ok := asInt(a[3])
+	if _, isNone := a[three].(NoneType); !isNone {
+		c, ok := asInt(a[three])
 		if !ok {
 			return nil, typeErr("the replace filter's count must be a whole number")
 		}
@@ -607,7 +607,7 @@ func fReplace(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, er
 }
 
 func pyReplace(s, old, nw string, count int64) string {
-	if count < 0 {
+	if count < zero {
 		return strings.ReplaceAll(s, old, nw)
 	}
 	if count > int64(len(s))+1 {
@@ -678,7 +678,7 @@ func source(v Value) (func() (Value, bool, error), error) {
 	if err != nil {
 		return nil, err
 	}
-	i := 0
+	i := zero
 	return func() (Value, bool, error) {
 		if i >= len(items) {
 			return nil, false, nil
@@ -737,7 +737,7 @@ func fMap(ev *evaluator, a []Value, extra []Value, kw map[string]Value) (Value, 
 	if _, known := filters[name]; !known {
 		return nil, &pyError{kind: KindRefused, msg: "the filter " + name + " isn't supported", tag: "|" + name}
 	}
-	fargs := extra[1:]
+	fargs := extra[one:]
 	return lazy(src, func(v Value) (Value, bool, error) {
 		r, err := ev.callFilter(name, v, fargs, kw)
 		return r, true, err
@@ -755,8 +755,8 @@ func fSelect(reject bool) filterFunc {
 		}
 		get := attrGetter(extra[0], nil)
 		var test func(Value) (bool, error)
-		if len(extra) >= 2 {
-			name, ok := extra[1].(string)
+		if len(extra) >= two {
+			name, ok := extra[one].(string)
 			if !ok {
 				return nil, typeErr("the test name must be text")
 			}
@@ -764,7 +764,7 @@ func fSelect(reject bool) filterFunc {
 			if !known {
 				return nil, &pyError{kind: KindRefused, msg: "the test " + name + " isn't supported in selectattr and rejectattr", tag: name}
 			}
-			targs := extra[2:]
+			targs := extra[two:]
 			if len(kw) > 0 {
 				return nil, typeErr("tests don't take keyword arguments")
 			}
@@ -813,7 +813,7 @@ var months = [...]string{"January", "February", "March", "April", "May", "June",
 
 // strptimeYMD is Python's strptime(value, "%Y-%m-%d").
 func strptimeYMD(s string) (y, m, d int, ok bool) {
-	i := 0
+	i := zero
 	num := func(min, max int) (int, bool) {
 		j := i
 		for j < len(s) && j-i < max && isDigit(s[j]) {
@@ -826,7 +826,7 @@ func strptimeYMD(s string) (y, m, d int, ok bool) {
 		i = j
 		return n, true
 	}
-	if y, ok = num(4, 4); !ok {
+	if y, ok = num(four, four); !ok {
 		return
 	}
 	if i >= len(s) || s[i] != '-' {
@@ -834,7 +834,7 @@ func strptimeYMD(s string) (y, m, d int, ok bool) {
 	}
 	i++
 	// %m: 1[0-2]|0[1-9]|[1-9]
-	if m, ok = monthOrDay(s, &i, 12); !ok {
+	if m, ok = monthOrDay(s, &i, twelve); !ok {
 		return
 	}
 	if i >= len(s) || s[i] != '-' {
@@ -844,8 +844,8 @@ func strptimeYMD(s string) (y, m, d int, ok bool) {
 	// %d: 3[01]|[12]\d|0[1-9]|[1-9]| [1-9]
 	if i < len(s) && s[i] == ' ' && i+1 < len(s) && s[i+1] >= '1' && s[i+1] <= '9' {
 		d = int(s[i+1] - '0')
-		i += 2
-	} else if d, ok = monthOrDay(s, &i, 31); !ok {
+		i += two
+	} else if d, ok = monthOrDay(s, &i, thirtyOne); !ok {
 		return
 	}
 	if i != len(s) {
@@ -854,7 +854,7 @@ func strptimeYMD(s string) (y, m, d int, ok bool) {
 	_ = num
 	// The date must exist.
 	t := time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC)
-	if t.Year() != y || int(t.Month()) != m || t.Day() != d || y < 1 {
+	if t.Year() != y || int(t.Month()) != m || t.Day() != d || y < one {
 		return 0, 0, 0, false
 	}
 	return y, m, d, true
@@ -866,7 +866,7 @@ func monthOrDay(s string, i *int, max int) (int, bool) {
 	j := *i
 	if j+1 < len(s) && isDigit(s[j]) && isDigit(s[j+1]) {
 		n := int(s[j]-'0')*10 + int(s[j+1]-'0')
-		if n >= 1 && n <= max && !(s[j] == '0' && s[j+1] == '0') {
+		if n >= one && n <= max && !(s[j] == '0' && s[j+1] == '0') {
 			*i = j + 2
 			return n, true
 		}
@@ -894,7 +894,7 @@ func fFormatDate(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value,
 	if !ok {
 		return s, nil
 	}
-	style, err := toStrEq(a[1])
+	style, err := toStrEq(a[one])
 	if err != nil {
 		return nil, err
 	}
@@ -918,7 +918,7 @@ func toStrEq(v Value) (string, error) {
 }
 
 func pad2(n int) string {
-	if n < 10 {
+	if n < ten {
 		return "0" + strconv.Itoa(n)
 	}
 	return strconv.Itoa(n)
@@ -928,7 +928,7 @@ var ordinalWords = [...]string{"", "First", "Second", "Third", "Fourth", "Fifth"
 	"Eleventh", "Twelfth", "Thirteenth", "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth", "Nineteenth", "Twentieth"}
 
 func fOrdinal(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error) {
-	n, ok, err := toPyInt(a[0], 10)
+	n, ok, err := toPyInt(a[0], ten)
 	if err != nil {
 		return nil, err
 	}
@@ -939,18 +939,18 @@ func fOrdinal(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, er
 		}
 		return nil, typeErr("int() argument must be a string or a number, not '%s'", typeName(a[0]))
 	}
-	if n >= 1 && n <= 20 {
+	if n >= one && n <= twenty {
 		return ordinalWords[n], nil
 	}
-	_, m10 := intDivmod(n, 10)
-	_, m100 := intDivmod(n, 100)
+	_, m10 := intDivmod(n, ten)
+	_, m100 := intDivmod(n, hundred)
 	suffix := "th"
 	switch {
-	case m10 == 1 && m100 != 11:
+	case m10 == one && m100 != eleven:
 		suffix = "st"
-	case m10 == 2 && m100 != 12:
+	case m10 == two && m100 != twelve:
 		suffix = "nd"
-	case m10 == 3 && m100 != 13:
+	case m10 == three && m100 != thirteen:
 		suffix = "rd"
 	}
 	return itoa(n) + suffix, nil
@@ -977,9 +977,9 @@ func fTernary(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, er
 		return nil, err
 	}
 	if t {
-		return a[1], nil
+		return a[one], nil
 	}
-	return a[2], nil
+	return a[two], nil
 }
 
 var pronouns = map[string][3]string{
@@ -995,7 +995,7 @@ var pronouns = map[string][3]string{
 // fPronoun matches DocForge for "Male" and "Female" and gives they, them, their or
 // themselves for any other non-empty value (PRD 12.3).
 func fPronoun(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, error) {
-	person, ptype := a[0], a[1]
+	person, ptype := a[0], a[one]
 	t, err := truth(person)
 	if err != nil {
 		return nil, err
@@ -1025,12 +1025,12 @@ func fPronoun(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, er
 			gender = "Female"
 		}
 	}
-	which := 2
+	which := two
 	switch gender {
 	case "Male":
-		which = 0
+		which = zero
 	case "Female":
-		which = 1
+		which = one
 	}
 	pt, err := toStrEq(ptype)
 	if err != nil {
@@ -1097,7 +1097,7 @@ func pyCapitalize(s string) string {
 // opening brackets starts upper-case and the rest is lower-cased.
 func jinjaTitle(s string) string {
 	var b strings.Builder
-	last := 0
+	last := zero
 	emit := func(item string) {
 		if item == "" {
 			return
@@ -1108,8 +1108,8 @@ func jinjaTitle(s string) string {
 	}
 	for _, loc := range wordBeginningIndex(s) {
 		emit(s[last:loc[0]])
-		emit(s[loc[0]:loc[1]])
-		last = loc[1]
+		emit(s[loc[0]:loc[one]])
+		last = loc[one]
 	}
 	emit(s[last:])
 	return b.String()
@@ -1122,14 +1122,14 @@ func wordBeginningIndex(s string) [][2]int {
 	for i, r := range s {
 		sep := r == '-' || r == '(' || r == '{' || r == '[' || r == '<' || pyIsSpace(r)
 		switch {
-		case sep && start < 0:
+		case sep && start < zero:
 			start = i
-		case !sep && start >= 0:
+		case !sep && start >= zero:
 			out = append(out, [2]int{start, i})
 			start = -1
 		}
 	}
-	if start >= 0 {
+	if start >= zero {
 		out = append(out, [2]int{start, len(s)})
 	}
 	return out

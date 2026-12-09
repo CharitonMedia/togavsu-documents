@@ -15,7 +15,7 @@ func isUndef(v Value) bool {
 
 func cmpTest(op string) testFunc {
 	return func(v Value, args []Value) (bool, error) {
-		if len(args) != 1 {
+		if len(args) != one {
 			return false, typeErr("the %s test needs one value to compare with", op)
 		}
 		switch op {
@@ -31,7 +31,7 @@ func cmpTest(op string) testFunc {
 
 func modTest(want int64) testFunc {
 	return func(v Value, args []Value) (bool, error) {
-		r, err := binop("%", v, int64(2))
+		r, err := binop("%", v, int64(two))
 		if err != nil {
 			return false, err
 		}
@@ -116,10 +116,10 @@ var selectTests = map[string]testFunc{
 	},
 	"lower": caseTest(false),
 	"upper": caseTest(true),
-	"odd":   modTest(1),
-	"even":  modTest(0),
+	"odd":   modTest(one),
+	"even":  modTest(zero),
 	"divisibleby": func(v Value, args []Value) (bool, error) {
-		if len(args) != 1 {
+		if len(args) != one {
 			return false, typeErr("the divisibleby test needs a number")
 		}
 		r, err := binop("%", v, args[0])
@@ -135,7 +135,7 @@ var selectTests = map[string]testFunc{
 	"gt": cmpTest(">"), "greaterthan": cmpTest(">"), ">": cmpTest(">"),
 	"ge": cmpTest(">="), ">=": cmpTest(">="),
 	"in": func(v Value, args []Value) (bool, error) {
-		if len(args) != 1 {
+		if len(args) != one {
 			return false, typeErr("the in test needs a list or text to look in")
 		}
 		return pyContains(v, args[0])

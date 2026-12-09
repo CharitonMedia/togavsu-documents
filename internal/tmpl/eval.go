@@ -137,7 +137,7 @@ func (ev *evaluator) renderFor(x *ForNode) error {
 
 // assign binds names in the current scope, unpacking when there are several.
 func (ev *evaluator) assign(names []string, v Value, off int) error {
-	if len(names) == 1 {
+	if len(names) == one {
 		ev.scope.vars[names[0]] = v
 		return nil
 	}
@@ -427,7 +427,7 @@ func getAttr(obj Value, attr string) (Value, error) {
 		case "index0":
 			return int64(x.index0), nil
 		case "first":
-			return x.index0 == 0, nil
+			return x.index0 == zero, nil
 		case "last":
 			return x.index0 == x.length-1, nil
 		case "length":
@@ -469,10 +469,10 @@ func getItem(obj Value, key Value) (Value, error) {
 				rs := []rune(y)
 				n, get = len(rs), func(i int) Value { return string(rs[i]) }
 			}
-			if i < 0 {
+			if i < zero {
 				i += int64(n)
 			}
-			if i >= 0 && i < int64(n) {
+			if i >= zero && i < int64(n) {
 				return get(int(i)), nil
 			}
 			return &Undefined{Hint: "the list has no item " + itoa(i)}, nil
@@ -524,25 +524,25 @@ func (ev *evaluator) slice(obj Value, sl *SliceExpr) (Value, error) {
 		}
 		idx[i], given[i] = v, true
 	}
-	step := int64(1)
-	if given[2] {
-		step = idx[2]
-		if step == 0 {
+	step := int64(one)
+	if given[two] {
+		step = idx[two]
+		if step == zero {
 			return nil, typeErr("slice step cannot be zero")
 		}
 	}
 	ln := int64(n)
 	clamp := func(v int64, isStart bool) int64 {
-		if v < 0 {
+		if v < zero {
 			v += ln
-			if v < 0 {
-				if step < 0 {
+			if v < zero {
+				if step < zero {
 					return -1
 				}
-				return 0
+				return zero
 			}
 		} else if v >= ln {
-			if step < 0 {
+			if step < zero {
 				return ln - 1
 			}
 			return ln
@@ -550,19 +550,19 @@ func (ev *evaluator) slice(obj Value, sl *SliceExpr) (Value, error) {
 		return v
 	}
 	var start, stop int64
-	if step > 0 {
-		start, stop = 0, ln
+	if step > zero {
+		start, stop = zero, ln
 	} else {
 		start, stop = ln-1, -1
 	}
 	if given[0] {
 		start = clamp(idx[0], true)
 	}
-	if given[1] {
-		stop = clamp(idx[1], false)
+	if given[one] {
+		stop = clamp(idx[one], false)
 	}
 	var picks []int
-	if step > 0 {
+	if step > zero {
 		for i := start; i < stop; i += step {
 			picks = append(picks, int(i))
 		}

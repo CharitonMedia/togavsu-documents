@@ -78,11 +78,11 @@ func (t *Template) newError(kind ErrorKind, off int, tag, msg string) *Error {
 }
 
 // contextWords is how many words of a paragraph an error quotes.
-const contextWords = 8
+const contextWords = eight
 
 // openingWords is the first few words of a segment, as written in the template.
 func (t *Template) openingWords(seg int) string {
-	if seg < 0 || seg >= len(t.segs) {
+	if seg < zero || seg >= len(t.segs) {
 		return ""
 	}
 	f := strings.FieldsFunc(t.segs[seg], pyIsSpace)

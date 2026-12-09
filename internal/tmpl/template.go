@@ -72,7 +72,7 @@ func ParseSegments(name string, segs []string, opts Options) (*Template, error) 
 	t.segStart = make([]int, len(segs))
 	var b strings.Builder
 	for i, s := range segs {
-		if i > 0 {
+		if i > zero {
 			b.WriteByte('\n')
 		}
 		t.segStart[i] = b.Len()
@@ -81,7 +81,7 @@ func ParseSegments(name string, segs []string, opts Options) (*Template, error) 
 		b.WriteString(s)
 	}
 	t.src = b.String()
-	t.lines = []int{0}
+	t.lines = []int{zero}
 	for i := 0; i < len(t.src); i++ {
 		if t.src[i] == '\n' {
 			t.lines = append(t.lines, i+1)
@@ -121,15 +121,15 @@ func (t *Template) Segments() []string { return t.segs }
 func (t *Template) Pos(off int) Pos { return t.position(off) }
 
 func (t *Template) position(off int) Pos {
-	if off < 0 {
-		off = 0
+	if off < zero {
+		off = zero
 	}
 	if off > len(t.src) {
 		off = len(t.src)
 	}
 	seg := sort.Search(len(t.segStart), func(i int) bool { return t.segStart[i] > off }) - 1
-	if seg < 0 {
-		seg = 0
+	if seg < zero {
+		seg = zero
 	}
 	line := sort.Search(len(t.lines), func(i int) bool { return t.lines[i] > off })
 	ls := t.lines[line-1]

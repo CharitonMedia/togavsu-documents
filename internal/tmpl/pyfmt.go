@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -24,7 +25,7 @@ func pyPercent(format string, args Value) (Value, error) {
 		single = true
 		list = []Value{args}
 	}
-	idx := 0
+	idx := zero
 	nextArg := func() (Value, error) {
 		if idx >= len(list) {
 			return nil, typeErr("not enough arguments for format string")
@@ -39,7 +40,7 @@ func pyPercent(format string, args Value) (Value, error) {
 		c := format[i]
 		if c != '%' {
 			j := strings.IndexByte(format[i:], '%')
-			if j < 0 {
+			if j < zero {
 				b.WriteString(format[i:])
 				break
 			}
@@ -57,9 +58,9 @@ func pyPercent(format string, args Value) (Value, error) {
 			if dict == nil {
 				return nil, typeErr("format requires a mapping")
 			}
-			depth := 1
+			depth := one
 			j := i + 1
-			for j < len(format) && depth > 0 {
+			for j < len(format) && depth > zero {
 				switch format[j] {
 				case '(':
 					depth++
@@ -68,7 +69,7 @@ func pyPercent(format string, args Value) (Value, error) {
 				}
 				j++
 			}
-			if depth > 0 {
+			if depth > zero {
 				return nil, typeErr("incomplete format key")
 			}
 			key := format[i+1 : j-1]
@@ -109,7 +110,7 @@ func pyPercent(format string, args Value) (Value, error) {
 			if !ok {
 				return nil, typeErr("* wants int")
 			}
-			if w < 0 {
+			if w < zero {
 				flagMinus = true
 				w = -w
 			}
@@ -137,8 +138,8 @@ func pyPercent(format string, args Value) (Value, error) {
 					return nil, typeErr("* wants int")
 				}
 				prec = int(p)
-				if prec < 0 {
-					prec = 0
+				if prec < zero {
+					prec = zero
 				}
 				i++
 			} else {
@@ -185,7 +186,7 @@ func pyPercent(format string, args Value) (Value, error) {
 			if err != nil {
 				return nil, err
 			}
-			if prec >= 0 && utf8.RuneCountInString(s) > prec {
+			if prec >= zero && utf8.RuneCountInString(s) > prec {
 				s = string([]rune(s)[:prec])
 			}
 			body = s
@@ -204,29 +205,29 @@ func pyPercent(format string, args Value) (Value, error) {
 				return nil, typeErr("%%%c format: an integer is required, not %s", conv, typeName(arg))
 			}
 			numeric = true
-			neg := n < 0
+			neg := n < zero
 			u := uint64(n)
 			if neg {
 				u = uint64(-n)
 			}
 			switch conv {
 			case 'o':
-				body = strconv.FormatUint(u, 8)
+				body = strconv.FormatUint(u, eight)
 				if flagAlt {
 					prefix = "0o"
 				}
 			case 'x':
-				body = strconv.FormatUint(u, 16)
+				body = strconv.FormatUint(u, sixteen)
 				if flagAlt {
 					prefix = "0x"
 				}
 			case 'X':
-				body = strings.ToUpper(strconv.FormatUint(u, 16))
+				body = strings.ToUpper(strconv.FormatUint(u, sixteen))
 				if flagAlt {
 					prefix = "0X"
 				}
 			default:
-				body = strconv.FormatUint(u, 10)
+				body = strconv.FormatUint(u, ten)
 			}
 			if prec > len(body) {
 				body = strings.Repeat("0", prec-len(body)) + body
@@ -240,8 +241,8 @@ func pyPercent(format string, args Value) (Value, error) {
 			numeric = true
 			neg := math.Signbit(f)
 			a := math.Abs(f)
-			if prec < 0 {
-				prec = 6
+			if prec < zero {
+				prec = six
 			}
 			switch {
 			case math.IsInf(a, 0):
@@ -261,13 +262,13 @@ func pyPercent(format string, args Value) (Value, error) {
 		case 'c':
 			switch x := arg.(type) {
 			case string:
-				if utf8.RuneCountInString(x) != 1 {
+				if utf8.RuneCountInString(x) != one {
 					return nil, typeErr("%%c requires int or char")
 				}
 				body = x
 			default:
 				n, ok := asInt(arg)
-				if !ok || n < 0 || n > 0x10ffff {
+				if !ok || n < zero || n > unicode.MaxRune {
 					return nil, typeErr("%%c requires int or char")
 				}
 				body = string(rune(n))
@@ -293,7 +294,7 @@ func pyPercent(format string, args Value) (Value, error) {
 	if !single && idx < len(list) {
 		return nil, typeErr("not all arguments converted during string formatting")
 	}
-	if single && dict == nil && idx == 0 && len(list) == 1 {
+	if single && dict == nil && idx == zero && len(list) == one {
 		return nil, typeErr("not all arguments converted during string formatting")
 	}
 	_ = usedKey
@@ -316,29 +317,29 @@ func signOf(neg, plus, space bool) string {
 func formatFloat(a float64, conv byte, prec int, alt bool) string {
 	switch conv {
 	case 'e':
-		s := strconv.FormatFloat(a, 'e', prec, 64)
-		if alt && prec == 0 {
+		s := strconv.FormatFloat(a, 'e', prec, sixtyFour)
+		if alt && prec == zero {
 			m, e, _ := strings.Cut(s, "e")
 			s = m + ".e" + e
 		}
 		return s
 	case 'f':
-		s := strconv.FormatFloat(a, 'f', prec, 64)
-		if alt && prec == 0 {
+		s := strconv.FormatFloat(a, 'f', prec, sixtyFour)
+		if alt && prec == zero {
 			s += "."
 		}
 		return s
 	}
 	// %g
-	if prec == 0 {
-		prec = 1
+	if prec == zero {
+		prec = one
 	}
-	es := strconv.FormatFloat(a, 'e', prec-1, 64)
+	es := strconv.FormatFloat(a, 'e', prec-1, sixtyFour)
 	_, expS, _ := strings.Cut(es, "e")
 	exp, _ := strconv.Atoi(expS)
 	var s string
 	if exp >= -4 && exp < prec {
-		s = strconv.FormatFloat(a, 'f', prec-1-exp, 64)
+		s = strconv.FormatFloat(a, 'f', prec-1-exp, sixtyFour)
 		if !alt {
 			if strings.Contains(s, ".") {
 				s = strings.TrimRight(s, "0")

@@ -47,7 +47,7 @@ func strMethod(s, name string, args []Value, kw map[string]Value) (Value, error)
 		if err != nil {
 			return nil, err
 		}
-		max, ok := asInt(a[1])
+		max, ok := asInt(a[one])
 		if !ok {
 			return nil, typeErr("maxsplit must be a whole number")
 		}
@@ -59,7 +59,7 @@ func strMethod(s, name string, args []Value, kw map[string]Value) (Value, error)
 				return nil, typeErr("empty separator")
 			}
 			n := -1
-			if max >= 0 {
+			if max >= zero {
 				n = int(max) + 1
 			}
 			parts := strings.SplitN(s, sep, n)
@@ -76,8 +76,8 @@ func strMethod(s, name string, args []Value, kw map[string]Value) (Value, error)
 			return nil, err
 		}
 		old, ok1 := a[0].(string)
-		nw, ok2 := a[1].(string)
-		c, ok3 := asInt(a[2])
+		nw, ok2 := a[one].(string)
+		c, ok3 := asInt(a[two])
 		if !ok1 || !ok2 || !ok3 {
 			return nil, typeErr(".replace() takes two pieces of text and an optional count")
 		}
@@ -91,7 +91,7 @@ func strMethod(s, name string, args []Value, kw map[string]Value) (Value, error)
 			return nil, err
 		}
 		rs := []rune(s)
-		lo, hi, err := sliceBounds(len(rs), a[1], a[2])
+		lo, hi, err := sliceBounds(len(rs), a[one], a[two])
 		if err != nil {
 			return nil, err
 		}
@@ -132,10 +132,10 @@ func sliceBounds(n int, start, end Value) (int, int, error) {
 		if !ok {
 			return 0, typeErr("slice indices must be whole numbers or none")
 		}
-		if i < 0 {
+		if i < zero {
 			i += int64(n)
-			if i < 0 {
-				i = 0
+			if i < zero {
+				i = zero
 			}
 		}
 		if i > int64(n) {
@@ -143,7 +143,7 @@ func sliceBounds(n int, start, end Value) (int, int, error) {
 		}
 		return int(i), nil
 	}
-	lo, err := get(start, 0)
+	lo, err := get(start, zero)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -154,7 +154,7 @@ func sliceBounds(n int, start, end Value) (int, int, error) {
 // pySplitSpace is Python's str.split() with no separator.
 func pySplitSpace(s string, max int64) List {
 	out := List{}
-	i := 0
+	i := zero
 	for {
 		for i < len(s) {
 			r, n := utf8.DecodeRuneInString(s[i:])
@@ -166,7 +166,7 @@ func pySplitSpace(s string, max int64) List {
 		if i >= len(s) {
 			return out
 		}
-		if max >= 0 && int64(len(out)) == max {
+		if max >= zero && int64(len(out)) == max {
 			out = append(out, s[i:])
 			return out
 		}

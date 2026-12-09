@@ -42,7 +42,7 @@ type SlotUse struct {
 // Inspect lists the names, blocks and slots a template uses.
 func (t *Template) Inspect() Report {
 	in := &inspector{t: t, index: map[string]int{}}
-	in.nodes(t.Body, map[string]bool{}, 0)
+	in.nodes(t.Body, map[string]bool{}, zero)
 	return in.r
 }
 
@@ -87,7 +87,7 @@ func (in *inspector) nodes(ns []Node, local map[string]bool, depth int) {
 			in.r.Slots = append(in.r.Slots, SlotUse{Name: x.Name, Pos: in.t.position(x.Start)})
 		case *IfNode:
 			end := x.EndTag
-			if end.End == 0 {
+			if end.End == zero {
 				end = Span{x.Start, x.Start}
 			}
 			in.r.Blocks = append(in.r.Blocks, BlockInfo{Kind: "if", Header: in.header(x.Branches[0].Tag), Pos: in.t.position(x.Start), End: in.t.position(end.Start), Depth: depth})
@@ -100,7 +100,7 @@ func (in *inspector) nodes(ns []Node, local map[string]bool, depth int) {
 			in.nodes(x.Else, local, depth+1)
 		case *ForNode:
 			end := x.EndTag
-			if end.End == 0 {
+			if end.End == zero {
 				end = Span{x.Start, x.Start}
 			}
 			in.r.Blocks = append(in.r.Blocks, BlockInfo{Kind: "for", Header: in.header(x.Tag), Pos: in.t.position(x.Start), End: in.t.position(end.Start), Depth: depth})
@@ -238,7 +238,7 @@ func (t *Template) SegmentKinds() []SegmentKind {
 	cover := make([]byte, len(t.src))
 	for _, sp := range t.spans {
 		for i := sp.start; i < sp.end && i < len(cover); i++ {
-			if cover[i] == 0 || sp.kind == 'v' {
+			if cover[i] == zero || sp.kind == 'v' {
 				cover[i] = sp.kind
 			}
 		}

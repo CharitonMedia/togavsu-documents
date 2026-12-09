@@ -12,14 +12,14 @@ func overflow() error { return typeErr("a number is too large") }
 
 func addInt(a, b int64) (int64, error) {
 	c := a + b
-	if (c > a) != (b > 0) {
+	if (c > a) != (b > zero) {
 		return 0, overflow()
 	}
 	return c, nil
 }
 
 func mulInt(a, b int64) (int64, error) {
-	if a == 0 || b == 0 {
+	if a == zero || b == zero {
 		return 0, nil
 	}
 	c := a * b
@@ -98,7 +98,7 @@ func binop(op string, a, b Value) (Value, error) {
 		}
 	case "/":
 		if aNum && bNum {
-			if bf == 0 {
+			if bf == zero {
 				return nil, typeErr("division by zero")
 			}
 			if aInt && bInt {
@@ -110,13 +110,13 @@ func binop(op string, a, b Value) (Value, error) {
 	case "//":
 		switch {
 		case aInt && bInt:
-			if bi == 0 {
+			if bi == zero {
 				return nil, typeErr("integer division or modulo by zero")
 			}
 			q, _ := intDivmod(ai, bi)
 			return q, nil
 		case aNum && bNum:
-			if bf == 0 {
+			if bf == zero {
 				return nil, typeErr("float floor division by zero")
 			}
 			q, _ := floatDivmod(af, bf)
@@ -128,13 +128,13 @@ func binop(op string, a, b Value) (Value, error) {
 		}
 		switch {
 		case aInt && bInt:
-			if bi == 0 {
+			if bi == zero {
 				return nil, typeErr("integer division or modulo by zero")
 			}
 			_, m := intDivmod(ai, bi)
 			return m, nil
 		case aNum && bNum:
-			if bf == 0 {
+			if bf == zero {
 				return nil, typeErr("float modulo")
 			}
 			_, m := floatDivmod(af, bf)
@@ -143,8 +143,8 @@ func binop(op string, a, b Value) (Value, error) {
 	case "**":
 		switch {
 		case aInt && bInt:
-			if bi < 0 {
-				if ai == 0 {
+			if bi < zero {
+				if ai == zero {
 					return nil, typeErr("0.0 cannot be raised to a negative power")
 				}
 				return math.Pow(float64(ai), float64(bi)), nil
@@ -155,10 +155,10 @@ func binop(op string, a, b Value) (Value, error) {
 			}
 			return r.Int64(), nil
 		case aNum && bNum:
-			if af == 0 && bf < 0 {
+			if af == zero && bf < zero {
 				return nil, typeErr("0.0 cannot be raised to a negative power")
 			}
-			if af < 0 && bf != math.Trunc(bf) {
+			if af < zero && bf != math.Trunc(bf) {
 				return nil, typeErr("a negative number can't be raised to a fractional power here")
 			}
 			return math.Pow(af, bf), nil
@@ -168,8 +168,8 @@ func binop(op string, a, b Value) (Value, error) {
 }
 
 func repeat(seq Value, n int64) (Value, error) {
-	if n < 0 {
-		n = 0
+	if n < zero {
+		n = zero
 	}
 	switch x := seq.(type) {
 	case string:
@@ -197,7 +197,7 @@ func repeat(seq Value, n int64) (Value, error) {
 func intDivmod(a, b int64) (int64, int64) {
 	q := a / b
 	m := a % b
-	if m != 0 && (m < 0) != (b < 0) {
+	if m != zero && (m < zero) != (b < zero) {
 		q--
 		m += b
 	}
@@ -208,22 +208,22 @@ func intDivmod(a, b int64) (int64, int64) {
 func floatDivmod(vx, wx float64) (float64, float64) {
 	mod := math.Mod(vx, wx)
 	div := (vx - mod) / wx
-	if mod != 0 {
-		if (wx < 0) != (mod < 0) {
+	if mod != zero {
+		if (wx < zero) != (mod < zero) {
 			mod += wx
 			div -= 1.0
 		}
 	} else {
-		mod = math.Copysign(0, wx)
+		mod = math.Copysign(zero, wx)
 	}
 	var floordiv float64
-	if div != 0 {
+	if div != zero {
 		floordiv = math.Floor(div)
 		if div-floordiv > 0.5 {
 			floordiv += 1.0
 		}
 	} else {
-		floordiv = math.Copysign(0, vx/wx)
+		floordiv = math.Copysign(zero, vx/wx)
 	}
 	return floordiv, mod
 }

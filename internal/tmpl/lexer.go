@@ -88,13 +88,13 @@ type lexer struct {
 // pyIsSpace reports whether r is whitespace for Python's str.isspace and the regex \s.
 func pyIsSpace(r rune) bool {
 	switch r {
-	case ' ', '\t', '\n', '\r', '\v', '\f', 0x1c, 0x1d, 0x1e, 0x1f, 0x85:
+	case ' ', '\t', '\n', '\r', '\v', '\f', '\x1c', '\x1d', '\x1e', '\x1f', '\u0085':
 		return true
 	}
-	if r < 0x80 {
+	if r < utf8.RuneSelf {
 		return false
 	}
-	return unicode.IsSpace(r) || unicode.Is(unicode.Zs, r) || r == 0x2028 || r == 0x2029
+	return unicode.IsSpace(r) || unicode.Is(unicode.Zs, r) || r == '\u2028' || r == '\u2029'
 }
 
 func pyRstrip(s string) string {
@@ -136,7 +136,7 @@ func (lx *lexer) emit(t token) { lx.toks = append(lx.toks, t) }
 func nextDelim(s string, pos int) int {
 	for {
 		i := strings.IndexByte(s[pos:], '{')
-		if i < 0 {
+		if i < zero {
 			return -1
 		}
 		i += pos
@@ -149,11 +149,11 @@ func nextDelim(s string, pos int) int {
 
 func (lx *lexer) run() {
 	s := lx.src
-	pos := 0
+	pos := zero
 	lx.lineSt = true
 	for pos < len(s) && !lx.failure {
 		idx := nextDelim(s, pos)
-		if idx < 0 {
+		if idx < zero {
 			lx.emit(token{kind: tData, val: s[pos:], pos: pos, end: len(s)})
 			pos = len(s)
 			break
@@ -169,7 +169,7 @@ func (lx *lexer) run() {
 			text = pyRstrip(text)
 		case sign != "+" && kind != '{':
 			lpos := strings.LastIndexByte(text, '\n') + 1
-			if lpos > 0 || lx.lineSt {
+			if lpos > zero || lx.lineSt {
 				if allSpace(text[lpos:]) {
 					text = text[:lpos]
 				}
@@ -208,7 +208,7 @@ func slotAt(s string, i int) (string, int, bool) {
 	if !strings.HasPrefix(s[j:], "slot:") {
 		return "", 0, false
 	}
-	j += 5
+	j += five
 	k := j
 	for k < len(s) && (s[k] >= 'a' && s[k] <= 'z' || s[k] >= '0' && s[k] <= '9' || s[k] == '_') {
 		k++
@@ -277,11 +277,11 @@ func (lx *lexer) tag(start, pos int, isVar bool) int {
 				return end
 			}
 		}
-		if n := spaceRun(s, pos); n > 0 {
+		if n := spaceRun(s, pos); n > zero {
 			pos += n
 			continue
 		}
-		if n := matchFloat(s, pos); n > 0 {
+		if n := matchFloat(s, pos); n > zero {
 			txt := strings.ReplaceAll(s[pos:pos+n], "_", "")
 			f, err := strconv.ParseFloat(txt, 64)
 			if err != nil && !isRangeErr(err) {
@@ -291,7 +291,7 @@ func (lx *lexer) tag(start, pos int, isVar bool) int {
 			pos += n
 			continue
 		}
-		if n := matchInt(s, pos); n > 0 {
+		if n := matchInt(s, pos); n > zero {
 			txt := strings.ReplaceAll(s[pos:pos+n], "_", "")
 			v, err := strconv.ParseInt(txt, 0, 64)
 			if err != nil {
@@ -301,13 +301,13 @@ func (lx *lexer) tag(start, pos int, isVar bool) int {
 			pos += n
 			continue
 		}
-		if n := matchName(s, pos); n > 0 {
+		if n := matchName(s, pos); n > zero {
 			lx.emit(token{kind: tName, val: s[pos : pos+n], pos: pos, end: pos + n})
 			pos += n
 			continue
 		}
 		if s[pos] == '\'' || s[pos] == '"' {
-			if n := matchString(s, pos); n > 0 {
+			if n := matchString(s, pos); n > zero {
 				body := s[pos+1 : pos+n-1]
 				val, err := unescapePy(body)
 				if err != "" {
@@ -367,7 +367,7 @@ func (lx *lexer) recover(start, pos int, isVar bool) int {
 		closer = "}}"
 	}
 	i := strings.Index(s[pos:], closer)
-	if i < 0 {
+	if i < zero {
 		lx.failure = true
 		return len(s)
 	}
@@ -435,12 +435,12 @@ func digits(s string, i int) int {
 
 // matchFloat matches Jinja2's float_re at i.
 func matchFloat(s string, i int) int {
-	if i > 0 && s[i-1] == '.' {
-		return 0
+	if i > zero && s[i-1] == '.' {
+		return zero
 	}
 	n := digits(s, i)
-	if n == 0 {
-		return 0
+	if n == zero {
+		return zero
 	}
 	j := i + n
 	exp := func(k int) int {
@@ -449,28 +449,28 @@ func matchFloat(s string, i int) int {
 			if m < len(s) && (s[m] == '+' || s[m] == '-') {
 				m++
 			}
-			if d := digits(s, m); d > 0 {
+			if d := digits(s, m); d > zero {
 				return m + d - k
 			}
 		}
-		return 0
+		return zero
 	}
 	if j < len(s) && s[j] == '.' {
-		if d := digits(s, j+1); d > 0 {
+		if d := digits(s, j+1); d > zero {
 			k := j + 1 + d
 			return k + exp(k) - i
 		}
 	}
-	if e := exp(j); e > 0 {
+	if e := exp(j); e > zero {
 		return j + e - i
 	}
-	return 0
+	return zero
 }
 
 // matchInt matches Jinja2's integer_re at i.
 func matchInt(s string, i int) int {
 	if i >= len(s) || !isDigit(s[i]) {
-		return 0
+		return zero
 	}
 	if s[i] == '0' && i+1 < len(s) {
 		var ok func(byte) bool
@@ -543,7 +543,7 @@ func matchString(s string, i int) int {
 			return j + 1 - i
 		}
 	}
-	return 0
+	return zero
 }
 
 var operators = []string{"//", "**", "==", "!=", ">=", "<=", "+", "-", "/", "*", "%", "~", "[", "]", "(", ")", "{", "}", ">", "<", "=", ".", ":", "|", ",", ";"}
@@ -597,7 +597,7 @@ func unescapePy(s string) (string, string) {
 		case 'v':
 			b.WriteByte('\v')
 		case 'x', 'u', 'U':
-			n := map[byte]int{'x': 2, 'u': 4, 'U': 8}[e]
+			n := map[byte]int{'x': two, 'u': four, 'U': eight}[e]
 			if i+1+n > len(s) {
 				return "", "a string has a truncated \\" + string(e) + " escape"
 			}
@@ -615,8 +615,8 @@ func unescapePy(s string) (string, string) {
 		default:
 			if e >= '0' && e <= '7' {
 				v := int(e - '0')
-				k := 1
-				for k < 3 && i+k < len(s) && s[i+k] >= '0' && s[i+k] <= '7' {
+				k := one
+				for k < three && i+k < len(s) && s[i+k] >= '0' && s[i+k] <= '7' {
 					v = v*8 + int(s[i+k]-'0')
 					k++
 				}
