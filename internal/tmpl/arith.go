@@ -160,6 +160,18 @@ func repeat(seq Value, n int64) (Value, error) {
 	if n < zero {
 		n = zero
 	}
+	// An empty list repeated is still empty; stop here so a huge count doesn't loop
+	// once per repeat.
+	switch x := seq.(type) {
+	case List:
+		if len(x) == zero {
+			return List{}, nil
+		}
+	case Tuple:
+		if len(x) == zero {
+			return Tuple{}, nil
+		}
+	}
 	// Check the size before building it; len*n is worked out without overflowing.
 	fits := func(l int) error {
 		if n > zero && int64(l) > maxValueSize/n {
