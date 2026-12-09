@@ -1,0 +1,6 @@
+{% for ptype in ['subject', 'subjective', 'object', 'objective', 'possessive', 'reflexive', 'other'] %}
+{{ ptype }}: {{ client|pronoun(ptype) }} / {{ attorney|pronoun(ptype) }} / {{ 'he'|pronoun(ptype) }} / {{ 'Female'|pronoun(ptype) }} / {{ ' HIM '|pronoun(ptype) }} / {{ 'hers'|pronoun(ptype) }}
+{% endfor %}
+{% for c in parties_by_role.child %}{{ c.first_name }}: {{ c|pronoun('subject')|capitalize }} lives with {{ c|pronoun('possessive') }} parent.
+{% endfor %}
+[{{ ''|pronoun('subject') }}] [{{ none|pronoun('object') }}]

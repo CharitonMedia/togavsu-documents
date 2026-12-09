@@ -1,0 +1,8 @@
+{{ 'yes' if true else 'no' }} {{ 'yes' if false else 'no' }}
+{{ 'a' if false else 'b' if true else 'c' }}
+[{{ 'shown' if false }}]
+{{ ('x' if false)|default('fallback') }}
+{{ client.full_name if client.full_name else 'Unknown' }}
+{{ 'his' if attorney.gender == 'Male' else 'her' }} {{ 'his' if client.gender == 'Male' else 'her' }}
+{{ (answers.fee if answers.fee > 1000 else 0) + 1 }}
+{{ 'children' if parties_by_role.child|length > 1 else 'child' }}

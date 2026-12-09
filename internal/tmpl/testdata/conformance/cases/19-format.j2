@@ -1,0 +1,8 @@
+{{ "%02d"|format(5) }} {{ "%02d"|format(12) }} {{ "%03d"|format(answers.neg) }} {{ "%d"|format(3.99) }} {{ "%d"|format(true) }}
+{{ "%.2f"|format(answers.rate) }} {{ "%.2f"|format(2.675) }} {{ "%.0f"|format(2.5) }} {{ "%.0f"|format(3.5) }} {{ "%f"|format(1) }} {{ "%10.3f|"|format(3.14159) }} {{ "%-10.1f|"|format(3.14159) }}
+{{ "%05.1f"|format(3.14159) }} {{ "%+d"|format(5) }} {{ "% d"|format(5) }} {{ "%+.1f"|format(-0.05) }}
+{{ "%s"|format('text') }} {{ "%5s|"|format('ab') }} {{ "%-5s|"|format('ab') }} {{ "%.2s"|format('abcdef') }} {{ "%s"|format(none) }} {{ "%s"|format([1, 'a']) }} {{ "%r"|format('q') }}
+{{ "%x %X %o %#x %#o"|format(255, 255, 8, 255, 8) }} {{ "%e"|format(12345.678) }} {{ "%E"|format(0.000123) }} {{ "%g"|format(0.0001) }} {{ "%g"|format(1234567) }} {{ "%g"|format(100000) }} {{ "%G"|format(1e-10) }} {{ "%.3g"|format(3.14159) }}
+{{ "%s of %s"|format(1, 3) }} {{ "%(a)s-%(b)s"|format(a='x', b='y') }} {{ "100%%"|format() }} {{ "%c%c"|format(65, 'z') }}
+{{ "%02d" % 7 }} {{ "%s and %s" % ('a', 'b') }} {{ "%.1f%%" % 12.345 }} {{ "%s" % [1, 2] }} {{ "%(deep)s" % answers.nested.inner }}
+{{ "%02d/%02d/%d"|format(3, 5, 2026) }} {{ "$%.2f"|format(answers.fee) }} {{ "${:,}"|format() }}

@@ -1,0 +1,10 @@
+Names:{%- for p in parties -%} {{ p.first_name }}{{ ',' if not loop.last }}{%- endfor %}.
+{%- if true %}
+
+joined{% endif -%}
+   tail
+{% for i in [1, 2, 3] -%}
+  {{ i }}
+{%- endfor %}
+
+{% for i in [1, 2] %}{% for j in 'ab' %}{{ i }}{{ j }}{% if not loop.last %}-{% endif %}{% endfor %}{% if not loop.last %} | {% endif %}{% endfor %}

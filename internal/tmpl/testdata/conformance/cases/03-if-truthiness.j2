@@ -1,0 +1,7 @@
+{% for v in ['', 'x', 0, 1, -1, 0.0, 0.5, none, [], [0], true, false, ' ', '0'] %}
+{{ loop.index }}:{% if v %}T{% else %}F{% endif %}
+{% endfor %}
+{% if answers.empty_dict %}dict-T{% else %}dict-F{% endif %}
+{% if answers.nested %}nested-T{% else %}nested-F{% endif %}
+{% if answers.zero_float %}zf-T{% elif answers.zero_text %}zt-T{% else %}none{% endif %}
+{% if answers.notes %}notes{% elif answers.nothing %}nothing{% elif answers.deposit %}deposit{% else %}all false{% endif %}

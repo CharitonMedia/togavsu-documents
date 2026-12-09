@@ -1,0 +1,8 @@
+{% for p in parties %}
+{{ loop.index }}. {{ p.role_label }}: {{ p.full_name }}
+{% for ch in parties_by_role.child %}
+  {{ loop.index }}.{{ ch.first_name }}{% if loop.last %} (last of {{ loop.length }}){% endif %}
+
+{% endfor %}
+{% endfor %}
+{% for row in [[1, 2], [3, 4]] %}{% set outer = loop %}{% for cell in row %}{{ outer.index }}{{ loop.index }}={{ cell }} {% endfor %}{% endfor %}

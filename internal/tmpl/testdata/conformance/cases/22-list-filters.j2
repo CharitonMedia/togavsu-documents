@@ -1,0 +1,17 @@
+{{ parties|length }} {{ parties|count }} {{ parties_by_role.guardian|length }} {{ matter.custom|length }}
+{{ parties|first }}
+{{ (parties|first).full_name }} {{ (parties|last).full_name }} {{ [3, 1, 2]|first }} {{ [3, 1, 2]|last }}
+{{ ['a', 'b', 'c']|join }} {{ ['a', 'b', 'c']|join(', ') }} {{ [1, none, 2.5]|join('-') }} {{ parties|join(', ', attribute='first_name') }} {{ 'abc'|join('.') }}
+{{ 'abc'|list }} {{ [1, 2]|list }} {{ matter.custom|list }}
+{{ parties|map(attribute='full_name')|join('; ') }}
+{{ parties|map(attribute='first_name')|map('upper')|join(' ') }}
+{{ parties|map(attribute='nickname', default='n/a')|list }}
+{{ parties|selectattr('role', 'equalto', 'child')|map(attribute='first_name')|join(', ') }}
+{{ parties|rejectattr('role', 'equalto', 'child')|map(attribute='first_name')|join(', ') }}
+{{ parties|selectattr('role', '==', 'client')|list|length }} {{ parties|selectattr('gender', 'ne', 'Male')|list|length }}
+{{ parties_by_role.child|selectattr('age', 'gt', 10)|map(attribute='first_name')|join(' and ') }}
+{{ parties|selectattr('nickname', 'defined')|list|length }} {{ parties|rejectattr('nickname', 'defined')|list|length }}
+{{ answers.children|map(attribute='name')|first }} {{ answers.children|map(attribute='age')|list }} {{ answers.children|map(attribute='name')|list|last }}
+{{ answers.empty_list|first|default('nothing first') }} {{ answers.empty_list|join(',') }}|
+{% set names = parties|map(attribute='first_name') %}{{ names|join(',') }}|{{ names|join(',') }}|
+{{ [1, 2, 3]|map('string')|join('+') }} {{ ['1', '2']|map('int')|list }}

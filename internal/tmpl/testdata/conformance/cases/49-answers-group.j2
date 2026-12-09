@@ -1,0 +1,5 @@
+{% if answers.has_children %}
+{% for child in answers.children %}
+Child {{ loop.index }}: {{ child.name }}, age {{ child.age }}{{ '.' if loop.last else ';' }}
+{% endfor %}
+{% endif %}

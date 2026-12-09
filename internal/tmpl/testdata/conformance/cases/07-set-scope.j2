@@ -1,0 +1,17 @@
+{% set x = 1 %}
+{% set greeting = "Dear " ~ client.first_name %}
+{{ greeting }}, x={{ x }}
+{% for i in [1, 2, 3] %}{{ x }}{% set x = i * 10 %}{{ x }};{% endfor %}
+after loop x={{ x }}
+{% if true %}{% set x = 5 %}{% endif %}
+after if x={{ x }}
+{% if false %}{% set x = 9 %}{% endif %}
+after false if x={{ x }}
+{% set a, b = 'left', 'right' %}{{ a }}-{{ b }}
+{% set t = 1, 2 %}{{ t }}
+{% set ns = namespace(count=0, names=[]) %}
+{% for c in parties_by_role.child %}{% set ns.count = ns.count + 1 %}{% set ns.names = ns.names + [c.first_name] %}{% endfor %}
+{{ ns.count }} {{ ns.names|join('/') }}
+{{ ns }}
+{% set ns2 = namespace(found=false) %}{% for p in parties %}{% if p.role == 'respondent' %}{% set ns2.found = true %}{% endif %}{% endfor %}found={{ ns2.found }}
+{% for i in [1] %}{% set inner = 'only here' %}{% endfor %}{{ inner is defined }}
