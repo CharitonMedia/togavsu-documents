@@ -16,7 +16,20 @@ type parser struct {
 	loops   int // for blocks the parser is inside
 	ends    [][]string
 	refused bool // a refused block tag was seen; its end tag is skipped quietly
+	depth   int  // how deep the expression being read nests
+	tooDeep bool // blocks nested past maxNesting; the rest of the template was skipped
 }
+
+// enter notes one more level of expression nesting and stops the parse past maxNesting,
+// so a template of nothing but brackets can't exhaust the stack. Callers defer leave.
+func (p *parser) enter() {
+	p.depth++
+	if p.depth > maxNesting {
+		p.fail(p.cur().pos, nestingMsg)
+	}
+}
+
+func (p *parser) leave() { p.depth-- }
 
 // parseFail unwinds the parser to the nearest tag boundary after an error is recorded.
 type parseFail struct{}
@@ -174,6 +187,16 @@ func (p *parser) strayEnd(off int, name string) {
 // subparse reads nodes until a block tag whose name is in ends, or the end. When it stops
 // at such a tag, the {% has been consumed and the current token is the tag's name.
 func (p *parser) subparse(ends []string) ([]Node, string) {
+	if len(p.ends) > maxNesting {
+		// Too many open blocks: report it once and skip to the end, so the parse
+		// doesn't recurse any deeper.
+		if !p.tooDeep {
+			p.tooDeep = true
+			p.record(KindSyntax, p.cur().pos, "", nestingMsg)
+		}
+		p.i = len(p.toks) - 1
+		return nil, ""
+	}
 	p.ends = append(p.ends, ends)
 	defer func() { p.ends = p.ends[:len(p.ends)-1] }()
 	var body []Node
@@ -338,6 +361,9 @@ func (p *parser) parseIf(open int) Node {
 
 // unclosed reports a block with no end tag and keeps what was read.
 func (p *parser) unclosed(n Node, open int, tag, end string) Node {
+	if p.tooDeep {
+		return n
+	}
 	if p.cur().kind == tEOF {
 		p.record(KindSyntax, open, tag, "this {% "+tag+" %} has no {% "+end+" %}")
 		return n
@@ -507,6 +533,8 @@ func (p *parser) parseExpression(condexpr bool) Expr {
 }
 
 func (p *parser) parseCondexpr() Expr {
+	defer p.leave()
+	p.enter()
 	start := p.cur().pos
 	x := p.parseOr()
 	for p.skipName("if") {
@@ -541,6 +569,8 @@ func (p *parser) parseAnd() Expr {
 }
 
 func (p *parser) parseNot() Expr {
+	defer p.leave()
+	p.enter()
 	if p.isName("not") {
 		start := p.next().pos
 		x := p.parseNot()
@@ -624,6 +654,8 @@ func (p *parser) parsePow() Expr {
 }
 
 func (p *parser) parseUnary(withFilter bool) Expr {
+	defer p.leave()
+	p.enter()
 	start := p.cur().pos
 	var x Expr
 	switch {

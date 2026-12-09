@@ -85,7 +85,21 @@ func (t *Template) openingWords(seg int) string {
 	if seg < zero || seg >= len(t.segs) {
 		return ""
 	}
-	f := strings.FieldsFunc(t.segs[seg], pyIsSpace)
+	// Read only as far as the words needed, so errors on a long paragraph stay quick.
+	var f []string
+	s := t.segs[seg]
+	for len(s) > zero && len(f) <= contextWords {
+		s = strings.TrimLeftFunc(s, pyIsSpace)
+		if s == "" {
+			break
+		}
+		end := strings.IndexFunc(s, pyIsSpace)
+		if end < zero {
+			end = len(s)
+		}
+		f = append(f, s[:end])
+		s = s[end:]
+	}
 	if len(f) > contextWords {
 		return strings.Join(f[:contextWords], " ") + " ..."
 	}

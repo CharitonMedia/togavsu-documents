@@ -26,7 +26,17 @@ type Template struct {
 	segStart []int // offset where each segment starts in src
 	spans    []tagSpan
 	lines    []int // offset where each line starts
+	// starts[k] counts the bytes that start a character in src[:k*colBlock], so a
+	// column on a long line is found without counting from the line's start each time.
+	starts []int
 }
+
+// colBlock is the stride of Template.starts; lines shorter than colLong are counted
+// directly.
+const (
+	colBlock = sixtyFour
+	colLong  = colBlock * sixtyFour
+)
 
 // Pos is a place in a template.
 type Pos struct {
@@ -82,15 +92,33 @@ func ParseSegments(name string, segs []string, opts Options) (*Template, error) 
 	}
 	t.src = b.String()
 	t.lines = []int{zero}
+	t.starts = make([]int, len(t.src)/colBlock+one)
+	n := zero
 	for i := 0; i < len(t.src); i++ {
+		if i%colBlock == zero {
+			t.starts[i/colBlock] = n
+		}
+		if utf8.RuneStart(t.src[i]) {
+			n++
+		}
 		if t.src[i] == '\n' {
 			t.lines = append(t.lines, i+1)
 		}
+	}
+	if len(t.src)%colBlock == zero {
+		t.starts[len(t.src)/colBlock] = n
 	}
 	lx := &lexer{src: t.src, slots: opts.Slots, t: t}
 	lx.run()
 	t.spans = lx.spans
 	body, perrs := parseTokens(t, lx.toks)
+	if off := tooDeep(body, zero); off >= zero {
+		perrs = append(perrs, t.newError(KindSyntax, off, "", nestingMsg))
+	}
+	if hasNestingError(perrs) {
+		// Rendering or inspecting a tree this deep could exhaust the stack.
+		body = nil
+	}
 	t.Body = body
 	errs := append(ErrorList{}, lx.errs...)
 	if !lx.failure {
@@ -109,6 +137,15 @@ func ParseSegments(name string, segs []string, opts Options) (*Template, error) 
 		return t, errs
 	}
 	return t, nil
+}
+
+func hasNestingError(errs []*Error) bool {
+	for _, e := range errs {
+		if e.Msg == nestingMsg {
+			return true
+		}
+	}
+	return false
 }
 
 // Source is the normalized source the offsets refer to.
@@ -133,13 +170,33 @@ func (t *Template) position(off int) Pos {
 	}
 	line := sort.Search(len(t.lines), func(i int) bool { return t.lines[i] > off })
 	ls := t.lines[line-1]
+	col := zero
+	if off-ls < colLong {
+		col = utf8.RuneCountInString(t.src[ls:off])
+	} else {
+		// A long line: count character starts through the block table. This matches
+		// RuneCountInString for valid UTF-8, which a template's text is.
+		col = t.charStarts(off) - t.charStarts(ls)
+	}
 	return Pos{
 		Offset: off,
 		Line:   line,
-		Col:    utf8.RuneCountInString(t.src[ls:off]) + 1,
+		Col:    col + 1,
 		Seg:    seg,
 		SegOff: off - t.segStart[seg],
 	}
+}
+
+// charStarts counts the bytes that start a character in src[:off].
+func (t *Template) charStarts(off int) int {
+	k := off / colBlock
+	n := t.starts[k]
+	for i := k * colBlock; i < off; i++ {
+		if utf8.RuneStart(t.src[i]) {
+			n++
+		}
+	}
+	return n
 }
 
 // PieceKind says what a rendered piece is.
@@ -194,7 +251,7 @@ func (t *Template) RenderPieces(vars map[string]any) ([]Piece, error) {
 }
 
 // emitText adds template text starting at off, split at segment boundaries.
-func (ev *evaluator) emitText(off int, text string) {
+func (ev *evaluator) emitText(off int, text string) error {
 	t := ev.t
 	end := off + len(text)
 	// The boundary after segment i is at segStart[i+1]-1.
@@ -206,12 +263,17 @@ func (ev *evaluator) emitText(off int, text string) {
 			break
 		}
 		if b > cur {
-			ev.out = append(ev.out, Piece{Kind: PieceText, Text: t.src[cur:b], Pos: t.position(cur)})
+			if err := ev.emit(Piece{Kind: PieceText, Text: t.src[cur:b], Pos: t.position(cur)}); err != nil {
+				return err
+			}
 		}
-		ev.out = append(ev.out, Piece{Kind: PieceBreak, Text: "\n", Pos: t.position(b)})
+		if err := ev.emit(Piece{Kind: PieceBreak, Text: "\n", Pos: t.position(b)}); err != nil {
+			return err
+		}
 		cur = b + 1
 	}
 	if cur < end {
-		ev.out = append(ev.out, Piece{Kind: PieceText, Text: t.src[cur:end], Pos: t.position(cur)})
+		return ev.emit(Piece{Kind: PieceText, Text: t.src[cur:end], Pos: t.position(cur)})
 	}
+	return nil
 }

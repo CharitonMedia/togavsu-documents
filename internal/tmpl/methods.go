@@ -81,7 +81,7 @@ func strMethod(s, name string, args []Value, kw map[string]Value) (Value, error)
 		if !ok1 || !ok2 || !ok3 {
 			return nil, typeErr(".replace() takes two pieces of text and an optional count")
 		}
-		return pyReplace(s, old, nw, c), nil
+		return pyReplace(s, old, nw, c)
 	case "startswith", "endswith":
 		if len(kw) > 0 {
 			return nil, typeErr(".%s() takes no keyword arguments", name)

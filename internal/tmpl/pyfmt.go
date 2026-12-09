@@ -125,6 +125,9 @@ func pyPercent(format string, args Value) (Value, error) {
 				width, _ = strconv.Atoi(format[start:i])
 			}
 		}
+		if width > maxValueSize {
+			return nil, tooLarge()
+		}
 		prec := -1
 		if i < len(format) && format[i] == '.' {
 			i++
@@ -149,6 +152,9 @@ func pyPercent(format string, args Value) (Value, error) {
 				}
 				prec, _ = strconv.Atoi("0" + format[start:i])
 			}
+		}
+		if prec > maxValueSize {
+			return nil, tooLarge()
 		}
 		for i < len(format) && (format[i] == 'h' || format[i] == 'l' || format[i] == 'L') {
 			i++

@@ -59,6 +59,9 @@ func binop(op string, a, b Value) (Value, error) {
 		switch x := a.(type) {
 		case string:
 			if y, ok := b.(string); ok {
+				if err := checkSize(int64(len(x)) + int64(len(y))); err != nil {
+					return nil, err
+				}
 				return x + y, nil
 			}
 			if !bNum {
@@ -66,11 +69,17 @@ func binop(op string, a, b Value) (Value, error) {
 			}
 		case List:
 			if y, ok := b.(List); ok {
+				if err := checkSize(int64(len(x)) + int64(len(y))); err != nil {
+					return nil, err
+				}
 				out := make(List, 0, len(x)+len(y))
 				return append(append(out, x...), y...), nil
 			}
 		case Tuple:
 			if y, ok := b.(Tuple); ok {
+				if err := checkSize(int64(len(x)) + int64(len(y))); err != nil {
+					return nil, err
+				}
 				out := make(Tuple, 0, len(x)+len(y))
 				return append(append(out, x...), y...), nil
 			}
@@ -151,20 +160,33 @@ func repeat(seq Value, n int64) (Value, error) {
 	if n < zero {
 		n = zero
 	}
+	// Check the size before building it; len*n is worked out without overflowing.
+	fits := func(l int) error {
+		if n > zero && int64(l) > maxValueSize/n {
+			return tooLarge()
+		}
+		return nil
+	}
 	switch x := seq.(type) {
 	case string:
-		if int64(len(x))*n > 1<<26 {
-			return nil, overflow()
+		if err := fits(len(x)); err != nil {
+			return nil, err
 		}
 		return strings.Repeat(x, int(n)), nil
 	case List:
-		out := List{}
+		if err := fits(len(x)); err != nil {
+			return nil, err
+		}
+		out := make(List, 0, int64(len(x))*n)
 		for i := int64(0); i < n; i++ {
 			out = append(out, x...)
 		}
 		return out, nil
 	case Tuple:
-		out := Tuple{}
+		if err := fits(len(x)); err != nil {
+			return nil, err
+		}
+		out := make(Tuple, 0, int64(len(x))*n)
 		for i := int64(0); i < n; i++ {
 			out = append(out, x...)
 		}

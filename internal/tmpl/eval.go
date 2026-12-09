@@ -20,6 +20,9 @@ type evaluator struct {
 	ctx   map[string]Value
 	scope *scope
 	out   []Piece
+	// work and outSize count toward maxWork and maxOutputSize (limits.go).
+	work    int64
+	outSize int64
 }
 
 func (ev *evaluator) lookup(name string) (Value, bool) {
@@ -66,7 +69,7 @@ func (ev *evaluator) render(nodes []Node) error {
 func (ev *evaluator) renderNode(n Node) error {
 	switch x := n.(type) {
 	case *TextNode:
-		ev.emitText(x.Start, x.Text)
+		return ev.emitText(x.Start, x.Text)
 	case *OutputNode:
 		v, err := ev.eval(x.X)
 		if err != nil {
@@ -76,7 +79,7 @@ func (ev *evaluator) renderNode(n Node) error {
 		if err != nil {
 			return ev.place(err, spanOf(x.X).Start)
 		}
-		ev.out = append(ev.out, Piece{Kind: PieceValue, Text: s, Pos: ev.t.position(x.Start)})
+		return ev.emit(Piece{Kind: PieceValue, Text: s, Pos: ev.t.position(x.Start)})
 	case *SlotNode:
 		return ev.t.newError(KindRuntime, x.Start, "slot:"+x.Name, "the slot "+x.Name+" wasn't filled before rendering")
 	case *IfNode:
@@ -114,6 +117,9 @@ func (ev *evaluator) renderFor(x *ForNode) error {
 		return err
 	}
 	items, err := iterate(v)
+	if err == nil {
+		err = ev.spend(int64(len(items)))
+	}
 	if err != nil {
 		return ev.place(err, spanOf(x.Iter).Start)
 	}
@@ -124,6 +130,9 @@ func (ev *evaluator) renderFor(x *ForNode) error {
 		return ev.render(x.Else)
 	}
 	for i, it := range items {
+		if err := ev.spend(evalCost); err != nil {
+			return ev.place(err, x.Start)
+		}
 		ev.scope = &scope{vars: map[string]Value{}, parent: outer}
 		if err := ev.assign(x.Targets, it, x.Start); err != nil {
 			return err
@@ -166,7 +175,15 @@ func (ev *evaluator) renderSet(x *SetNode) error {
 		if !ok {
 			return ev.place(typeErr("can't set %s.%s: %s isn't a namespace()", x.Targets[0], x.NSAttr, x.Targets[0]), x.Start)
 		}
+		if _, isNS := v.(*Namespace); isNS {
+			return ev.place(namespaceInside(), spanOf(x.Value).Start)
+		}
 		ns.attrs.Set(x.NSAttr, v)
+		// Weigh the namespace after the change, so it can never hold itself or grow
+		// past the size a value may have.
+		if err := ev.spendOnBuilt(ns); err != nil {
+			return ev.place(err, x.Start)
+		}
 		return nil
 	}
 	return ev.assign(x.Targets, v, x.Start)
@@ -175,10 +192,27 @@ func (ev *evaluator) renderSet(x *SetNode) error {
 // eval evaluates an expression; errors carry the innermost expression's place.
 func (ev *evaluator) eval(e Expr) (Value, error) {
 	v, err := ev.eval1(e)
+	if err == nil {
+		err = ev.account(e, v)
+	}
 	if err != nil {
 		return nil, ev.place(err, spanOf(e).Start)
 	}
 	return v, nil
+}
+
+// account counts an expression toward maxWork. A value the expression built (text, a
+// list, a namespace) is checked against maxValueSize and counted by its size; reading
+// a name, an attribute or an item builds nothing, so it counts only evalCost.
+func (ev *evaluator) account(e Expr, v Value) error {
+	if err := ev.spend(evalCost); err != nil {
+		return err
+	}
+	switch e.(type) {
+	case *Const, *Name, *Getattr, *Getitem, *CondExpr:
+		return nil
+	}
+	return ev.spendOnBuilt(v)
 }
 
 func (ev *evaluator) evalAll(es []Expr) ([]Value, error) {
@@ -231,6 +265,12 @@ func (ev *evaluator) eval1(e Expr) (Value, error) {
 		if err != nil {
 			return nil, err
 		}
+		if s, ok := obj.(string); ok {
+			// Indexing or slicing text reads through it.
+			if err := ev.spend(int64(len(s))); err != nil {
+				return nil, err
+			}
+		}
 		if sl, ok := x.Index.(*SliceExpr); ok {
 			return ev.slice(obj, sl)
 		}
@@ -256,19 +296,24 @@ func (ev *evaluator) eval1(e Expr) (Value, error) {
 	case *Binary:
 		return ev.binary(x)
 	case *Concat:
-		var b strings.Builder
-		for _, it := range x.Items {
+		parts := make([]string, len(x.Items))
+		total := int64(zero)
+		for i, it := range x.Items {
 			v, err := ev.eval(it)
 			if err != nil {
 				return nil, err
 			}
 			s, err := toStr(v)
+			if err == nil {
+				total += int64(len(s))
+				err = checkSize(total)
+			}
 			if err != nil {
 				return nil, ev.place(err, spanOf(it).Start)
 			}
-			b.WriteString(s)
+			parts[i] = s
 		}
-		return b.String(), nil
+		return strings.Join(parts, ""), nil
 	case *Compare:
 		left, err := ev.eval(x.X)
 		if err != nil {
@@ -277,6 +322,13 @@ func (ev *evaluator) eval1(e Expr) (Value, error) {
 		for _, op := range x.Ops {
 			right, err := ev.eval(op.Y)
 			if err != nil {
+				return nil, err
+			}
+			// Comparing reads through both sides.
+			if err := ev.spendOn(left); err != nil {
+				return nil, err
+			}
+			if err := ev.spendOn(right); err != nil {
 				return nil, err
 			}
 			ok, err := compare(op.Op, left, right)
@@ -317,6 +369,12 @@ func (ev *evaluator) eval1(e Expr) (Value, error) {
 		kw, err := ev.evalKwargs(x.Kwargs)
 		if err != nil {
 			return nil, err
+		}
+		// A filter may read through its value and arguments.
+		for _, a := range append([]Value{v}, args...) {
+			if err := ev.spendOn(a); err != nil {
+				return nil, err
+			}
 		}
 		return ev.callFilter(x.Name, v, args, kw)
 	case *Test:
@@ -620,6 +678,9 @@ func (ev *evaluator) call(x *Call) (Value, error) {
 		s, isStr := obj.(string)
 		if !isStr || !allowedMethods[g.Attr] {
 			return nil, typeErr("%s has no method %s(); text methods only work on text", describeValue(obj), g.Attr)
+		}
+		if err := ev.spend(int64(len(s))); err != nil {
+			return nil, err
 		}
 		return strMethod(s, g.Attr, args, kw)
 	}

@@ -13,6 +13,7 @@ const (
 	four      = two + two
 	five      = four + one
 	six       = three + three
+	seven     = six + one
 	eight     = four + four
 	ten       = five + five
 	eleven    = ten + one

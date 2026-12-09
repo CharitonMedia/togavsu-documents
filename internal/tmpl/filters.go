@@ -231,8 +231,16 @@ func fJoin(ev *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, erro
 		return nil, err
 	}
 	parts := make([]string, len(items))
+	total := int64(zero)
 	for i, it := range items {
 		if parts[i], err = toStr(it); err != nil {
+			return nil, err
+		}
+		total += int64(len(parts[i]))
+		if i > zero {
+			total += int64(len(sep))
+		}
+		if err := checkSize(total); err != nil {
 			return nil, err
 		}
 	}
@@ -603,17 +611,26 @@ func fReplace(_ *evaluator, a []Value, _ []Value, _ map[string]Value) (Value, er
 		}
 		count = c
 	}
-	return pyReplace(s, old, nw, count), nil
+	return pyReplace(s, old, nw, count)
 }
 
-func pyReplace(s, old, nw string, count int64) string {
+func pyReplace(s, old, nw string, count int64) (Value, error) {
+	// Work out the result's size first: an empty old matches between every character,
+	// so a short template could otherwise build a huge string.
+	n := int64(strings.Count(s, old))
+	if count >= zero && count < n {
+		n = count
+	}
+	if err := checkSize(int64(len(s)) + n*(int64(len(nw))-int64(len(old)))); err != nil {
+		return nil, err
+	}
 	if count < zero {
-		return strings.ReplaceAll(s, old, nw)
+		return strings.ReplaceAll(s, old, nw), nil
 	}
 	if count > int64(len(s))+1 {
 		count = int64(len(s)) + 1
 	}
-	return strings.Replace(s, old, nw, int(count))
+	return strings.Replace(s, old, nw, int(count)), nil
 }
 
 // attrGetter is Jinja2's make_attrgetter: a dotted path, with numeric parts as indexes.
@@ -739,7 +756,14 @@ func fMap(ev *evaluator, a []Value, extra []Value, kw map[string]Value) (Value, 
 	}
 	fargs := extra[one:]
 	return lazy(src, func(v Value) (Value, bool, error) {
+		// Each item runs the filter once, reading the item and the arguments.
+		if err := ev.spendCall(v, fargs); err != nil {
+			return nil, false, err
+		}
 		r, err := ev.callFilter(name, v, fargs, kw)
+		if err == nil {
+			err = ev.spendOnBuilt(r)
+		}
 		return r, true, err
 	}), nil
 }
@@ -768,7 +792,13 @@ func fSelect(reject bool) filterFunc {
 			if len(kw) > 0 {
 				return nil, typeErr("tests don't take keyword arguments")
 			}
-			test = func(v Value) (bool, error) { return tf(v, targs) }
+			test = func(v Value) (bool, error) {
+				// Each item runs the test once, reading the item and the arguments.
+				if err := ev.spendCall(v, targs); err != nil {
+					return false, err
+				}
+				return tf(v, targs)
+			}
 		} else {
 			test = truth
 		}
