@@ -1,0 +1,15 @@
+Paragraph one for {{ client.full_name }}.
+{% if answers.has_children %}
+Paragraph two shows when there are children.
+Paragraph three lists {{ answers.children|length }} children.
+{% endif %}
+{% if answers.flag_no %}
+Never shown.
+{% else %}
+Shown from else.
+{% endif %}
+
+The line above was empty in the template.
+{{ answers.notes }}
+{{ client.address_line_2 }}{{ answers.notes }}
+Closing paragraph.

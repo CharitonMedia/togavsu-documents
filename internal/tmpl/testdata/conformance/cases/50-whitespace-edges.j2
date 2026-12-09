@@ -1,0 +1,10 @@
+{% if true %}start of template{% endif %}
+   {%- if true %} after minus{% endif %}
+{{ 'a' }}  {% if true %}inline{% endif %}  {{ 'b' }}
+  	{% if true %}
+  spaces-tab before tag stripped
+  	{% endif %}
+{% if true %}   {% endif %}
+x {%- if true -%} y {%- endif -%} z
+{# c1 #}{# c2 #}
+after two comments

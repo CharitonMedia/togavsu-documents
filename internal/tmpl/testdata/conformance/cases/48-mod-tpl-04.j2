@@ -1,0 +1,4 @@
+{% for c in parties_by_role.child %}
+{% if loop.last and loop.length > 1 %}and {% endif %}{{ c.full_name }}{% if not loop.last %},{% endif %}
+
+{% endfor %}

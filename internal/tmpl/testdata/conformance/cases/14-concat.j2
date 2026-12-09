@@ -1,0 +1,4 @@
+{{ 'a' ~ 'b' ~ 'c' }} {{ 1 ~ 2 }} {{ 1.5 ~ '|' ~ none ~ '|' ~ true ~ '|' ~ [1, 'x'] }}
+{{ client.first_name ~ ' ' ~ client.last_name }}
+{{ "Count: " ~ parties|length }}
+{{ matter.number ~ '-' ~ loop_free if loop_free is defined else matter.number ~ '-none' }}

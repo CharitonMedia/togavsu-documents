@@ -1,0 +1,6 @@
+{% set ns = namespace(total=0) %}
+{% for p in parties %}
+{% set share = loop.index * 10 %}
+{% for c in parties_by_role.child %}{% set ns.total = ns.total + share %}{% endfor %}
+{% endfor %}
+total={{ ns.total }} share defined={{ share is defined }}

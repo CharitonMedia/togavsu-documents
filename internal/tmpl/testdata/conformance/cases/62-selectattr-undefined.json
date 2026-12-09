@@ -1,0 +1,6 @@
+{"items": [
+  {"id": "a", "n": 1, "s": "abc", "x": null, "b": true, "d": {"e": 1}},
+  {"id": "b", "n": 2, "s": "ABC", "x": 0, "b": false, "d": {"e": 0}},
+  {"id": "c", "n": 3.5, "s": "Mixed", "x": [], "b": 1, "d": {}},
+  {"id": "d", "n": 4, "s": "lower case", "x": {"k": 1}, "b": null, "d": {"e": "t"}}
+]}

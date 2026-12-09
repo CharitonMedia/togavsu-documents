@@ -1,0 +1,2 @@
+{{ answers.flag_yes|ternary('wife', 'husband') }} {{ answers.flag_no|ternary('wife', 'husband') }} [{{ answers.flag_no|ternary('only true') }}] {{ (client.gender == 'Female')|ternary('her', 'his') }} {{ answers.empty_list|ternary('y', 'n') }}
+{{ answers.mixed_case|title_case }} {{ "o'neil MC-DONALD"|title_case }} [{{ ''|title_case }}] [{{ none|title_case }}] [{{ 0|title_case }}] {{ 123|title_case }} {{ 'already Title'|title_case }}

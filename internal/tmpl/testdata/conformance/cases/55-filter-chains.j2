@@ -1,0 +1,6 @@
+{{ nothing_here|default(answers.nothing)|default('second') }}
+{{ answers.words.split()|map('capitalize')|join(' ')|replace(' ', '_') }}
+{{ parties|map(attribute='birth_date')|map('format_date', 'short')|join(', ') }}
+{{ parties_by_role.child|map(attribute='age')|join('+') }} {{ answers.list_of_zero|length }} {{ answers.list_of_zero|first }}
+{{ (answers.fee * 1.075)|round(2) }} {{ "%.2f"|format(answers.fee * 1.075) }} {{ "{}"|format() }}
+{{ parties|selectattr('gender', 'equalto', 'Female')|map(attribute='first_name')|map('lower')|join(' / ') }}
