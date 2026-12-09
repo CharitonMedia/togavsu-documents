@@ -86,6 +86,10 @@
 <p>Tokens typed on the form: {{range $i, $k := .Manual}}{{if $i}}, {{end}}<code>{{$k}}</code>{{else}}none{{end}}</p>
 <p>Records read as objects: {{range $i, $k := .Objects}}{{if $i}}, {{end}}<code>{{$k}}</code>{{else}}none{{end}}</p>
 <p>Answers read from questions: {{range $i, $k := .Answers}}{{if $i}}, {{end}}<code>answers.{{$k}}</code>{{else}}none{{end}}</p>
+{{if .Uses}}<h3>Where each name is used</h3>
+<ul>{{range .Uses}}<li><code>{{.Name}}</code>: {{range $i, $w := .Where}}{{if $i}}; {{end}}{{$w}}{{end}}</li>{{end}}</ul>{{end}}
+<h3>Blocks</h3>
+{{if .Blocks}}<ul>{{range .Blocks}}<li><code>{{.Tag}}</code>: {{.Where}}{{if .Ends}}, ends in {{.Ends}}{{end}}</li>{{end}}</ul>{{else}}<p>This template has no if, for or set blocks.</p>{{end}}
 {{if .Problems}}<ul class="problems">{{range .Problems}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if .Slots}}<h3>Slots</h3>
 <form method="post" action="{{prefix}}/api/templates/{{$t.ID}}/slots">

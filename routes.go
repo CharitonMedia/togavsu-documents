@@ -51,7 +51,7 @@ func (s *Server) routes() []route {
 		{Method: "POST", Path: "/api/templates/{id}", Summary: "Edit template metadata (form post)", h: s.updateTemplate},
 		{Method: "POST", Path: "/api/templates/{id}/archive", Summary: "Archive a template", h: s.setStatus("templates", statusArchived)},
 		{Method: "POST", Path: "/api/templates/{id}/unarchive", Summary: "Unarchive a template", h: s.setStatus("templates", statusActive)},
-		{Method: "GET", Path: "/api/templates/{id}/check", Summary: "Check template: tokens, slots and component problems", h: s.checkTemplateHandler},
+		{Method: "GET", Path: "/api/templates/{id}/check", Summary: "Check template: names, blocks and where each one is, slots and problems", h: s.checkTemplateHandler},
 		{Method: "POST", Path: "/api/templates/{id}/slots", Summary: "Save slot mappings (slots.<name>=component id); every slot must be mapped", h: s.saveSlots},
 		{Method: "GET", Path: "/api/templates/{id}/questions", Summary: "The template's questions", h: s.getQuestions("templates")},
 		{Method: "POST", Path: "/api/templates/{id}/questions", Summary: "Replace the template's questions: JSON {questions: [{name, type, label, help, required, options, when, fields}]} or the page's q.<n>.<part> rows", h: s.saveQuestions("templates")},

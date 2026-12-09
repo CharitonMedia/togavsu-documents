@@ -196,9 +196,6 @@ func (d *docx) syntaxProblems() ([]Problem, error) {
 
 // report lists what the template uses, part by part, for the template page.
 func (d *docx) report() ([]partReport, error) {
-	if d.classic() {
-		return nil, nil
-	}
 	var out []partReport
 	for _, n := range d.textParts() {
 		var walk func(x string) error
@@ -221,6 +218,67 @@ func (d *docx) report() ([]partReport, error) {
 		}
 	}
 	return out, nil
+}
+
+// UseReport is one name a template reads and the places it reads it.
+type UseReport struct {
+	Name  string   `json:"name"`
+	Where []string `json:"where"`
+}
+
+// BlockReport is one if, for or set block and where it starts and ends.
+type BlockReport struct {
+	Kind  string `json:"kind"`
+	Tag   string `json:"tag"`
+	Where string `json:"where"`
+	Ends  string `json:"ends,omitempty"`
+	Depth int    `json:"depth"`
+}
+
+// places lists every name the template reads and every block it holds, with where each
+// one is, for the template page. A part with syntax problems is left out: the problems
+// are listed instead.
+func (d *docx) places() ([]UseReport, []BlockReport, error) {
+	reps, err := d.report()
+	if err != nil {
+		return nil, nil, err
+	}
+	uses := []UseReport{}
+	blocks := []BlockReport{}
+	at := map[string]int{}
+	for _, pr := range reps {
+		for _, n := range pr.r.Names {
+			i, ok := at[n.Path]
+			if !ok {
+				i = len(uses)
+				at[n.Path] = i
+				uses = append(uses, UseReport{Name: n.Path})
+			}
+			for _, p := range n.At {
+				w := pr.where(p)
+				if !containsString(uses[i].Where, w) {
+					uses[i].Where = append(uses[i].Where, w)
+				}
+			}
+		}
+		for _, b := range pr.r.Blocks {
+			br := BlockReport{Kind: b.Kind, Tag: b.Header, Where: pr.where(b.Pos), Depth: b.Depth}
+			if b.Kind != "set" {
+				br.Ends = pr.where(b.End)
+			}
+			blocks = append(blocks, br)
+		}
+	}
+	return uses, blocks, nil
+}
+
+func containsString(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 // partReport is one part's Inspect report.
