@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/CharitonMedia/togavsu-documents/internal/modkit"
+	"github.com/CharitonMedia/togavsu/pkg/modulekit/forms"
 )
 
 // The web layer: who is looking, how input is read, and how answers are written. Every
@@ -343,6 +344,12 @@ func (s *Server) render(w http.ResponseWriter, status int, name string, data any
 // static serves the one stylesheet and the one script; no external assets.
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	name := path.Base(r.PathValue("name"))
+	if name == "forms.js" {
+		// The forms kit's Add and Remove for repeating questions.
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = io.WriteString(w, forms.RepeatingJS)
+		return
+	}
 	b, err := pagesFS.ReadFile("pages/" + name)
 	if err != nil || (name != "style.css" && name != "app.js") {
 		http.NotFound(w, r)

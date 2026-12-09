@@ -1,14 +1,18 @@
 package documents
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"mime"
 	"net/http"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/CharitonMedia/togavsu/pkg/modulekit/forms"
 )
 
 // Assemble and generate, carried from DocForge's rules: nothing ships with an unresolved
@@ -25,6 +29,52 @@ type generateInput struct {
 	DocumentTitle   string            `json:"document_title"`
 	FilingDate      string            `json:"filing_date"`
 	Values          map[string]string `json:"values"`
+	// MatterID is read by Test with matter only; Generate takes the matter from its path.
+	MatterID string `json:"matter_id"`
+
+	// answers are the questions' answers, read for this run only (PRD 12.6): JSON
+	// "answers" or the form's answers.<name> inputs. They are never stored.
+	answers answerInput
+}
+
+// answerInput is how the answers arrived.
+type answerInput struct {
+	json map[string]any
+	form url.Values
+}
+
+// readRun reads the assemble form or a JSON run request, answers included.
+func readRun(r *http.Request) (generateInput, error) {
+	var in generateInput
+	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct == "application/json" {
+		b, err := io.ReadAll(io.LimitReader(r.Body, maxBody))
+		if err != nil {
+			return in, unprocessable("the request body could not be read", nil)
+		}
+		var raw struct {
+			Answers map[string]any `json:"answers"`
+		}
+		if len(bytes.TrimSpace(b)) > zero {
+			if json.Unmarshal(b, &in) != nil || json.Unmarshal(b, &raw) != nil {
+				return in, unprocessable("the request body is not valid JSON", nil)
+			}
+		}
+		in.answers.json = raw.Answers
+		return in, nil
+	}
+	if err := bind(r, &in); err != nil {
+		return in, err
+	}
+	in.answers.form = r.Form
+	return in, nil
+}
+
+// read is the answers as the forms kit holds them.
+func (a answerInput) read(qs []Question) forms.Answers {
+	if a.form != nil {
+		return formAnswers(qs, a.form)
+	}
+	return jsonAnswers(qs, a.json)
 }
 
 // prepared is one template of a run, its body already stitched with its components.
@@ -140,7 +190,7 @@ func (s *Server) prepare(ctx context.Context, v viewer, ts []Template) ([]prepar
 			}
 			bodies[slot] = body
 			p.Components[slot] = cv.Number
-			tokens = append(tokens, cd.tokens()...)
+			tokens = append(tokens, usedNames.UsedNames(cd)...)
 		}
 		if len(bodies) == len(slots) {
 			if err := d.fillSlots(bodies); err != nil {
@@ -148,7 +198,7 @@ func (s *Server) prepare(ctx context.Context, v viewer, ts []Template) ([]prepar
 			}
 		}
 		seen := map[string]bool{}
-		for _, n := range append(d.tokens(), tokens...) {
+		for _, n := range append(usedNames.UsedNames(d), tokens...) {
 			if !seen[n] {
 				seen[n] = true
 				p.Tokens = append(p.Tokens, n)
@@ -180,6 +230,11 @@ type Assembly struct {
 	Tokens            []TokenRow   `json:"tokens"`
 	Refused           []Missing    `json:"refused"`
 	Templates         []Template   `json:"templates"`
+	// Questions are the run's template and package questions, shown after the token
+	// inputs (PRD 12.6).
+	Questions []Question `json:"questions"`
+	// owners names the template or package that asks each question.
+	owners map[string]Template
 }
 
 // ClientPick is one client party the form can pick.
@@ -194,6 +249,10 @@ const closedNote = "This matter is closed. Doc Tender holds new files on closed 
 // assembly resolves every token of the run for the form.
 func (s *Server) assembly(ctx context.Context, v viewer, matterID string, in generateInput, defaultPrimary bool) (*Assembly, []prepared, *resolution, error) {
 	ts, _, err := s.runItems(ctx, in)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	qs, owners, err := s.runQuestions(ctx, in.PackageID, ts)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -213,7 +272,15 @@ func (s *Server) assembly(ctx context.Context, v viewer, matterID string, in gen
 	if rerr != nil && !errors.Is(rerr, errChooseClient) {
 		return nil, nil, nil, rerr
 	}
-	a := &Assembly{MatterID: matterID, Refused: refused, Templates: ts, Tokens: []TokenRow{}, Clients: []ClientPick{}}
+	a := &Assembly{MatterID: matterID, Refused: refused, Templates: ts, Tokens: []TokenRow{}, Clients: []ClientPick{},
+		Questions: qs, owners: owners}
+	if a.Questions == nil {
+		a.Questions = []Question{}
+	}
+	asked := map[string]bool{}
+	for _, q := range qs {
+		asked[q.Name] = true
+	}
 	if refused == nil {
 		a.Refused = []Missing{}
 	}
@@ -235,6 +302,14 @@ func (s *Server) assembly(ctx context.Context, v viewer, matterID string, in gen
 	var order []string
 	for _, p := range items {
 		for _, n := range p.Tokens {
+			// Objects and answers to questions aren't typed here: the value builder fills
+			// the objects and the questions follow the tokens.
+			if isObjectRoot(n) {
+				continue
+			}
+			if q, ok := strings.CutPrefix(n, valAnswers+"."); ok && asked[q] {
+				continue
+			}
 			row, ok := rows[n]
 			if !ok {
 				row = &TokenRow{Name: n}
@@ -289,6 +364,9 @@ type Run struct {
 	PDFFileIDs   []string  `json:"pdf_file_ids"`
 	StartedAt    int64     `json:"started_at"`
 	FinishedAt   int64     `json:"finished_at"`
+
+	// principal is the chosen client's contact id, recorded on the run row.
+	principal string
 }
 
 // saveFailed records a failed run: names only, never values.
@@ -319,8 +397,8 @@ func (s *Server) arrivalName(t Template, res *resolution) string {
 }
 
 func (s *Server) generateAPI(w http.ResponseWriter, r *http.Request, v viewer) {
-	var in generateInput
-	if err := bind(r, &in); err != nil {
+	in, err := readRun(r)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -342,102 +420,36 @@ func (s *Server) generateAPI(w http.ResponseWriter, r *http.Request, v viewer) {
 	s.done(w, r, http.StatusCreated, run)
 }
 
+// rendered is one filled template of a run, in memory.
+type rendered struct {
+	p    prepared
+	name string
+	body []byte
+}
+
 // generate runs one template or package on a matter. It returns the run when one was
 // recorded (succeeded, pdf_failed, or failed after the form was checked).
 func (s *Server) generate(ctx context.Context, v viewer, matterID string, in generateInput) (*Run, error) {
-	run := &Run{ID: s.id(), MatterID: matterID, TemplateID: in.TemplateID, PackageID: in.PackageID, StartedAt: s.now(),
-		ManualTokens: []string{}, ErrorReport: []Missing{}, FileIDs: []string{}, PDFFileIDs: []string{}}
-	a, items, res, err := s.assembly(ctx, v, matterID, in, false)
-	if errors.Is(err, errChooseClient) {
-		return nil, unprocessable(errChooseClient.Error(), map[string]any{"code": "client_choice_required", "clients": a.Clients})
-	}
+	run, rs, err := s.renderRun(ctx, v, matterID, in, true)
 	if err != nil {
-		return nil, err
+		return run, err
 	}
-	run.ErrorReport = append(run.ErrorReport, a.Refused...)
-	// Every token: resolved, or typed by hand; a blank typed value is refused.
-	values := map[string]string{}
-	manual := map[string]bool{}
-	for _, row := range a.Tokens {
-		if !row.NeedsInput && row.Name != "document_title" {
-			values[row.Name] = res.Values[row.Name].Value
-			continue
-		}
-		if row.Name == "document_title" && strings.TrimSpace(in.DocumentTitle) == "" && len(items) > one {
-			continue // each template's own name
-		}
-		if row.Name == "document_title" && !row.NeedsInput {
-			values[row.Name] = res.Values[row.Name].Value
-			continue
-		}
-		typed, ok := in.Values[row.Name]
-		if !ok || strings.TrimSpace(typed) == "" {
-			reason := "not filled"
-			if ok {
-				reason = "the typed value is blank"
-			}
-			for _, p := range items {
-				for _, n := range p.Tokens {
-					if n == row.Name {
-						run.ErrorReport = append(run.ErrorReport, Missing{TemplateID: p.T.ID, TemplateName: p.T.Name, Token: n, Reason: reason})
-					}
-				}
-			}
-			continue
-		}
-		values[row.Name] = typed
-		manual[row.Name] = true
-	}
-	for n := range manual {
-		run.ManualTokens = append(run.ManualTokens, n)
-	}
-	sort.Strings(run.ManualTokens)
-	principal := res.ClientID
-	if len(run.ErrorReport) > 0 {
-		if err := s.saveFailed(ctx, run, v, principal); err != nil {
-			return nil, err
-		}
-		var parts []string
-		for _, m := range run.ErrorReport {
-			if m.Token != "" {
-				parts = append(parts, m.TemplateName+": "+m.Token+" ("+m.Reason+")")
-			} else {
-				parts = append(parts, m.TemplateName+": "+m.Reason)
-			}
-		}
-		return run, unprocessable("Nothing was generated. "+strings.Join(parts, "; "), map[string]any{"missing": run.ErrorReport})
-	}
+	principal := run.principal
 
-	// Render every output in memory, then stage every upload. Any failure before the one
-	// bulkFile call publishes nothing; staged uploads expire on the core's schedule.
+	// Stage every upload. Any failure before the one bulkFile call publishes nothing;
+	// staged uploads expire on the core's schedule.
 	type out struct {
 		p    prepared
 		name string
 		up   string
 	}
 	var outs []out
-	for _, p := range items {
-		vals := func(name string) (string, bool) {
-			if name == "document_title" {
-				if t := strings.TrimSpace(in.DocumentTitle); t != "" {
-					return t, true
-				}
-				return p.T.Name, true
-			}
-			val, ok := values[name]
-			return val, ok
-		}
-		p.Doc.fill(vals)
-		b, err := p.Doc.bytes()
+	for _, r := range rs {
+		up, err := s.stageUpload(ctx, v.Token, r.name, docxMedia, matterID, false, r.body)
 		if err != nil {
-			return s.failRun(ctx, run, v, principal, p.T, "the draft could not be written", err)
+			return s.failRun(ctx, run, v, principal, r.p.T, "the core refused the upload", err)
 		}
-		name := s.arrivalName(p.T, res)
-		up, err := s.stageUpload(ctx, v.Token, name, docxMedia, matterID, false, b)
-		if err != nil {
-			return s.failRun(ctx, run, v, principal, p.T, "the core refused the upload", err)
-		}
-		outs = append(outs, out{p: p, name: name, up: up})
+		outs = append(outs, out{p: r.p, name: r.name, up: up})
 	}
 	var bulk struct {
 		Items []map[string]any `json:"items"`

@@ -239,6 +239,13 @@ func fillValue(v string) string {
 // token, keeping that run's formatting, and the token's text is removed from the runs
 // after it. Slots are left for fillSlots.
 func fillPart(x string, value func(name string) (string, bool)) string {
+	return fillMatches(x, tokenRe, func(name, _ string) (string, bool) { return value(name) })
+}
+
+// fillMatches is fillPart for any pattern whose first group is the name: value gets the
+// name and the paragraph's joined text, and answers the text to write or false to leave
+// the match as it is.
+func fillMatches(x string, re *regexp.Regexp, value func(name, para string) (string, bool)) string {
 	els := scanText(x)
 	if len(els) == 0 {
 		return x
@@ -258,11 +265,11 @@ func fillPart(x string, value func(name string) (string, bool)) string {
 			sb.WriteString(content[i])
 		}
 		joined := sb.String()
-		ms := tokenRe.FindAllStringSubmatchIndex(joined, -1)
+		ms := re.FindAllStringSubmatchIndex(joined, -1)
 		for j := len(ms) - 1; j >= 0; j-- {
 			m := ms[j]
 			name := joined[m[groupStart]:m[groupEnd]]
-			v, ok := value(name)
+			v, ok := value(name, joined)
 			if strings.HasPrefix(name, "slot:") || !ok {
 				continue
 			}

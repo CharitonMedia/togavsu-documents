@@ -2,7 +2,7 @@
 # saves each result as a draft file on that matter.
 id: documents
 name: Documents and templates
-version: "1.0.0"
+version: "1.1.0"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-documents
 license: Same as Togavsu
@@ -17,7 +17,7 @@ permissions:
   - scope: matters:read
     reason: Read the matter, its parties, and its custom fields to fill template tokens.
   - scope: contacts:read
-    reason: Read party names and current addresses to fill template tokens.
+    reason: Read party names, current addresses, emails and phone numbers to fill template tokens and values.
   - scope: files:read
     reason: Read template bodies, plus the file versions and Markdown copies that zip downloads and version compare need.
   - scope: files:write
@@ -130,6 +130,9 @@ help:
         - Any other token is a manual fill: you type it on the assemble form. Generate is refused while any token is blank.
         - A slot is a paragraph holding only `{{slot:caption}}`. Map each slot to a component (caption, signature block, certificate of service, letterhead). A component can't hold pictures, hyperlinks, footnotes, endnotes, comments, numbered lists, or other linked parts.
         - **Check template** lists the tokens it found (known or manual), the slots, and any component problem.
+        - Records also come as objects, such as `{{ matter.opened_on }}`, `{{ client.email }}`, `{{ parties_by_role.child }}`, `{{ attorney.bar_number }}`, `{{ firm.name }}`, `{{ today }}` and `{{ served_party.address }}`. Dates are written YYYY-MM-DD. A field you aren't allowed to read is left out, and generation stops and names it.
+        - **Questions:** add them on the template or package page. A template reads an answer as `{{ answers.name }}`. To repeat paragraphs once per entry of a repeating group, put `{% for child in answers.children %}` and `{% endfor %}` each alone in its own paragraph around them.
+        - **Test with matter** on the template page fills the template from a matter you pick and gives you a preview DOCX. Nothing is filed or saved.
     - id: generate
       title: Generate a document or package
       keywords: [generate, package, draft]
@@ -140,7 +143,7 @@ help:
         **Where it is:** on a matter, **New from template**; or **Quick create > Document from template**, then pick the matter.
 
         1. Pick a template or a package. The list shows items for the matter's practice area and items that name none.
-        2. The form shows each token, its value, and where it came from. Type a value for each token it couldn't fill. With two clients on the matter, pick which client fills the client tokens.
+        2. The form shows each token, its value, and where it came from. Type a value for each token it couldn't fill. With two clients on the matter, pick which client fills the client tokens. The template's questions follow the tokens; answers are used for this run only and never stored.
         3. **Generate** makes new draft files on the matter. A package publishes all of its documents or none of them.
         4. Find them on **Generated drafts**: **Open in editor**, **Mark final**, or under the **Final** filter, **Mark draft**. With PDF output, a failed PDF shows **Retry PDF** on the run.
     - id: zip

@@ -757,6 +757,12 @@ type CheckReport struct {
 	Manual   []string      `json:"manual"`
 	Slots    []SlotReport  `json:"slots"`
 	Problems []string      `json:"problems"`
+	// Objects are the record objects the template reads (matter, client, parties and
+	// the rest of PRD 12.5); Questions are the template's own questions, and Answers
+	// the questions it reads as answers.<name>.
+	Objects   []string   `json:"objects"`
+	Questions []Question `json:"questions"`
+	Answers   []string   `json:"answers"`
 }
 
 // cfKnown lists the custom field tokens defined in the firm's settings.
@@ -781,7 +787,17 @@ func (s *Server) cfKnown(ctx context.Context, tok string) (map[string]bool, erro
 }
 
 func (s *Server) checkTemplate(ctx context.Context, v viewer, t Template) (CheckReport, error) {
-	rep := CheckReport{Known: []TokenReport{}, Manual: []string{}, Slots: []SlotReport{}, Problems: []string{}}
+	rep := CheckReport{Known: []TokenReport{}, Manual: []string{}, Slots: []SlotReport{}, Problems: []string{},
+		Objects: []string{}, Answers: []string{}}
+	qs, err := s.questionsOf(ctx, "templates", t.ID)
+	if err != nil {
+		return rep, err
+	}
+	rep.Questions = qs
+	asked := map[string]bool{}
+	for _, q := range qs {
+		asked[q.Name] = true
+	}
 	_, b, err := s.currentVersion(ctx, v.Token, t.BodyFileID)
 	if err != nil {
 		return rep, err
@@ -795,7 +811,7 @@ func (s *Server) checkTemplate(ctx context.Context, v viewer, t Template) (Check
 	if err != nil {
 		return rep, err
 	}
-	names := d.tokens()
+	names := usedNames.UsedNames(d)
 	slots, err := d.slots()
 	if err != nil {
 		rep.Problems = append(rep.Problems, err.Error())
@@ -828,7 +844,7 @@ func (s *Server) checkTemplate(ctx context.Context, v viewer, t Template) (Check
 			rep.Problems = append(rep.Problems, "component "+c.Name+": "+err.Error())
 			continue
 		}
-		names = append(names, cd.tokens()...)
+		names = append(names, usedNames.UsedNames(cd)...)
 	}
 	seen := map[string]bool{}
 	for _, n := range names {
@@ -836,6 +852,14 @@ func (s *Server) checkTemplate(ctx context.Context, v viewer, t Template) (Check
 			continue
 		}
 		seen[n] = true
+		if isObjectRoot(n) {
+			rep.Objects = append(rep.Objects, n)
+			continue
+		}
+		if q, ok := strings.CutPrefix(n, valAnswers+"."); ok && asked[q] {
+			rep.Answers = append(rep.Answers, q)
+			continue
+		}
 		if isKnown(n, defs) {
 			src := vocabulary[n]
 			if src == "" {

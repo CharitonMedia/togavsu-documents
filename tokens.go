@@ -125,6 +125,17 @@ type resolution struct {
 	ClientID string
 	Zone     *time.Location
 	Today    time.Time
+
+	// What the value builder reads again (PRD 12.5): every party, each contact the
+	// viewer could read (a contact the core hid is absent), the firm, the chosen client
+	// and served party, and the active custom field definitions by record type.
+	allParties []coreParty
+	contacts   map[string]coreContact
+	firm       firmProfile
+	client     *coreParty
+	served     *coreParty
+	cfDefs     map[string]map[string]coreCFDef
+	filingDate time.Time
 }
 
 type partyView struct {
@@ -149,7 +160,7 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 	if err != nil || firm.TimeZone == "" {
 		zone = time.UTC
 	}
-	r := &resolution{Values: map[string]Resolved{}, CFKnown: map[string]bool{}, Matter: m, Zone: zone, Today: s.c.Now().In(zone)}
+	r := &resolution{Values: map[string]Resolved{}, CFKnown: map[string]bool{}, Matter: m, Zone: zone, Today: s.c.Now().In(zone), firm: firm}
 	set := func(name, v string) { r.Values[name] = Resolved{Value: strings.TrimSpace(v), Source: vocabulary[name]} }
 
 	set("matter_number", m.Number)
@@ -174,6 +185,7 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 		return nil, err
 	}
 	contacts := map[string]coreContact{}
+	r.allParties, r.contacts = parties, contacts
 	contact := func(id string) (coreContact, error) {
 		if c, ok := contacts[id]; ok {
 			return c, nil
@@ -224,6 +236,7 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 		return r, errChooseClient
 	}
 	var clientContact coreContact
+	r.client = client
 	if client != nil {
 		r.ClientID = client.ContactID
 		clientContact, err = contact(client.ContactID)
@@ -285,6 +298,7 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 		if served == nil {
 			return nil, &inputError{Status: http.StatusUnprocessableEntity, Msg: "the served party is not a party on this matter"}
 		}
+		r.served = served
 		c, err := contact(served.ContactID)
 		if err != nil {
 			return nil, err
@@ -358,6 +372,7 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 		fd = t
 	}
 	set("filing_date_long", filingDate(fd))
+	r.filingDate = fd
 
 	// Custom fields: every active field on the matter and the chosen client.
 	defs, err := listAll[coreCFDef](ctx, s, "/api/v1/custom-field-definitions", nil, tok)
@@ -365,6 +380,7 @@ func (s *Server) resolve(ctx context.Context, tok string, in resolveInput) (*res
 		return nil, err
 	}
 	byKey := map[string]map[string]coreCFDef{"matter": {}, "contact": {}}
+	r.cfDefs = byKey
 	for _, d := range defs {
 		if d.Retired {
 			continue

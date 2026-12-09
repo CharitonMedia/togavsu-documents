@@ -121,7 +121,8 @@ func (s *Server) templatePage(w http.ResponseWriter, r *http.Request, v viewer) 
 	}
 	g := s.grants(ctx, v.Token)
 	s.page(w, r, v, "template", tv.Name, nil, map[string]any{"T": tv, "Check": rep, "Components": comps, "Areas": areaList(areas),
-		"Categories": s.categories(ctx, v, g)})
+		"Categories": s.categories(ctx, v, g),
+		"Questions":  editorData("/api/templates/"+tv.ID+"/questions", "/templates/"+tv.ID, rep.Questions, r)})
 }
 
 func (s *Server) componentPage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -163,7 +164,13 @@ func (s *Server) packagePage(w http.ResponseWriter, r *http.Request, v viewer) {
 			}
 		}
 	}
-	s.page(w, r, v, "package", p.Name, nil, map[string]any{"P": p, "Members": members, "All": ts, "IDs": strings.Join(p.TemplateIDs, ",")})
+	qs, err := s.questionsOf(ctx, "packages", p.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.page(w, r, v, "package", p.Name, nil, map[string]any{"P": p, "Members": members, "All": ts, "IDs": strings.Join(p.TemplateIDs, ","),
+		"Questions": editorData("/api/packages/"+p.ID+"/questions", "/packages/"+p.ID, qs, r)})
 }
 
 func (s *Server) draftsPage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -267,7 +274,12 @@ func (s *Server) assemblePage(w http.ResponseWriter, r *http.Request, v viewer) 
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "assemble", "Assemble", &m, map[string]any{"A": a, "In": in})
+	qh, repeating, err := questionsBlock(a.Questions)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.page(w, r, v, "assemble", "Assemble", &m, map[string]any{"A": a, "In": in, "Questions": qh, "Repeating": repeating})
 }
 
 func (s *Server) downloadPage(w http.ResponseWriter, r *http.Request, v viewer) {
