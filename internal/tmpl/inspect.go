@@ -295,3 +295,39 @@ func (t *Template) SegmentKinds() []SegmentKind {
 	}
 	return out
 }
+
+// SegmentTags is the block tags and comments of segment i written one after another,
+// with the spaces between and around them left out. The DOCX renderer uses it to read a
+// control paragraph or control row as its tags alone, so stray spaces in Word can't keep
+// it in the output. ok is false unless the segment holds only block tags, comments and
+// spaces, each tag inside the segment.
+func (t *Template) SegmentTags(i int) (string, bool) {
+	if i < zero || i >= len(t.segs) {
+		return "", false
+	}
+	start := t.segStart[i]
+	end := start + len(t.segs[i])
+	var b strings.Builder
+	pos := start
+	for _, sp := range t.spans {
+		if sp.end <= start || sp.start >= end {
+			continue
+		}
+		if sp.kind == 'v' || sp.start < start {
+			return "", false
+		}
+		e := sp.end
+		for e > sp.start && pyIsSpace(rune(t.src[e-one])) {
+			e--
+		}
+		if e > end || sp.start < pos || strings.TrimFunc(t.src[pos:sp.start], pyIsSpace) != "" {
+			return "", false
+		}
+		b.WriteString(t.src[sp.start:e])
+		pos = e
+	}
+	if b.Len() == zero || strings.TrimFunc(t.src[pos:end], pyIsSpace) != "" {
+		return "", false
+	}
+	return b.String(), true
+}

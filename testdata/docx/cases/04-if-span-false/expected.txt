@@ -1,0 +1,4 @@
+== document
+P Intro.
+P No trust.
+P Closing.

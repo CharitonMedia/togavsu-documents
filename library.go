@@ -540,7 +540,7 @@ func uploadedFile(r *http.Request) (string, []byte, error) {
 // body returns the DOCX a new template or component starts from: an upload, a blank
 // body, or the current version of a file the viewer can read. Anything that isn't a DOCX
 // is refused here, before anything is staged.
-func (s *Server) body(r *http.Request, v viewer, mode, fileID, blankText string) ([]byte, error) {
+func (s *Server) body(r *http.Request, v viewer, what, mode, fileID, blankText string) ([]byte, error) {
 	switch mode {
 	case "upload", "":
 		name, b, err := uploadedFile(r)
@@ -549,6 +549,9 @@ func (s *Server) body(r *http.Request, v viewer, mode, fileID, blankText string)
 		}
 		if _, err := checkUpload(name, b); err != nil {
 			return nil, unprocessable(err.Error(), map[string]any{"field": "file"})
+		}
+		if err := checkSyntax(b, what, "file"); err != nil {
+			return nil, err
 		}
 		return b, nil
 	case "blank":
@@ -567,9 +570,33 @@ func (s *Server) body(r *http.Request, v viewer, mode, fileID, blankText string)
 				return nil, unprocessable(err.Error(), map[string]any{"field": "file_id"})
 			}
 		}
+		if err := checkSyntax(b, what, "file_id"); err != nil {
+			return nil, err
+		}
 		return b, nil
 	}
 	return nil, unprocessable("mode is upload, blank or from_file", map[string]any{"field": "mode"})
+}
+
+// checkSyntax refuses a template or component body whose tags the engine can't read,
+// listing every problem with its tag and paragraph. A 1.x body has none.
+func checkSyntax(b []byte, what, field string) error {
+	d, err := readDOCX(b)
+	if err != nil {
+		return unprocessable(err.Error(), map[string]any{"field": field})
+	}
+	problems, err := d.syntaxProblems()
+	if err != nil {
+		return unprocessable(err.Error(), map[string]any{"field": field})
+	}
+	if len(problems) == zero {
+		return nil
+	}
+	msg := "the " + what + " can't be saved until this problem is fixed"
+	if len(problems) > one {
+		msg = "the " + what + " can't be saved until these " + strconv.Itoa(len(problems)) + " problems are fixed"
+	}
+	return unprocessable(msg, map[string]any{"field": field, "problems": problems})
 }
 
 func (s *Server) createTemplate(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -592,7 +619,7 @@ func (s *Server) newTemplate(r *http.Request, v viewer, in templateInput) (Templ
 	if err := s.checkMetadata(ctx, v, &in, g); err != nil {
 		return Template{}, err
 	}
-	b, err := s.body(r, v, in.Mode, in.FileID, "{{document_title}}")
+	b, err := s.body(r, v, "template", in.Mode, in.FileID, "{{document_title}}")
 	if err != nil {
 		return Template{}, err
 	}
@@ -692,6 +719,16 @@ func (s *Server) updateTemplate(w http.ResponseWriter, r *http.Request, v viewer
 		s.fail(w, r, err)
 		return
 	}
+	// The body may have changed in the editor since it was uploaded; check its tags again.
+	_, b, err := s.currentVersion(ctx, v.Token, t.BodyFileID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := checkSyntax(b, "template", "body"); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	tx, err := s.c.DB.BeginTx(ctx, nil)
 	if err != nil {
 		s.fail(w, r, err)
@@ -763,6 +800,10 @@ type CheckReport struct {
 	Objects   []string   `json:"objects"`
 	Questions []Question `json:"questions"`
 	Answers   []string   `json:"answers"`
+	// Uses are the names the template reads with the places it reads each one, and
+	// Blocks its if, for and set blocks with where each starts and ends (PRD 12.7).
+	Uses   []UseReport   `json:"uses"`
+	Blocks []BlockReport `json:"blocks"`
 }
 
 // cfKnown lists the custom field tokens defined in the firm's settings.
@@ -788,7 +829,7 @@ func (s *Server) cfKnown(ctx context.Context, tok string) (map[string]bool, erro
 
 func (s *Server) checkTemplate(ctx context.Context, v viewer, t Template) (CheckReport, error) {
 	rep := CheckReport{Known: []TokenReport{}, Manual: []string{}, Slots: []SlotReport{}, Problems: []string{},
-		Objects: []string{}, Answers: []string{}}
+		Objects: []string{}, Answers: []string{}, Uses: []UseReport{}, Blocks: []BlockReport{}}
 	qs, err := s.questionsOf(ctx, "templates", t.ID)
 	if err != nil {
 		return rep, err
@@ -812,6 +853,16 @@ func (s *Server) checkTemplate(ctx context.Context, v viewer, t Template) (Check
 		return rep, err
 	}
 	names := usedNames.UsedNames(d)
+	problems, err := d.syntaxProblems()
+	if err != nil {
+		rep.Problems = append(rep.Problems, err.Error())
+	}
+	for _, p := range problems {
+		rep.Problems = append(rep.Problems, p.String())
+	}
+	if uses, blocks, err := d.places(); err == nil {
+		rep.Uses, rep.Blocks = uses, blocks
+	}
 	slots, err := d.slots()
 	if err != nil {
 		rep.Problems = append(rep.Problems, err.Error())
@@ -843,6 +894,13 @@ func (s *Server) checkTemplate(ctx context.Context, v viewer, t Template) (Check
 		if _, err := cd.componentBody(); err != nil {
 			rep.Problems = append(rep.Problems, "component "+c.Name+": "+err.Error())
 			continue
+		}
+		cp, err := cd.syntaxProblems()
+		if err != nil {
+			rep.Problems = append(rep.Problems, "component "+c.Name+": "+err.Error())
+		}
+		for _, p := range cp {
+			rep.Problems = append(rep.Problems, "component "+c.Name+": "+p.String())
 		}
 		names = append(names, usedNames.UsedNames(cd)...)
 	}
@@ -905,6 +963,10 @@ func (s *Server) saveSlots(w http.ResponseWriter, r *http.Request, v viewer) {
 	}
 	_, b, err := s.currentVersion(ctx, v.Token, t.BodyFileID)
 	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := checkSyntax(b, "template", "body"); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -1001,7 +1063,7 @@ func (s *Server) createComponent(w http.ResponseWriter, r *http.Request, v viewe
 		s.fail(w, r, unprocessable("a component needs a name and a category (caption, signature, certificate, letterhead or other)", nil))
 		return
 	}
-	b, err := s.body(r, v, in.Mode, in.FileID, "")
+	b, err := s.body(r, v, "component", in.Mode, in.FileID, "")
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -1042,7 +1104,7 @@ func checkComponentBytes(b []byte) error {
 		}
 		return unprocessable(err.Error(), nil)
 	}
-	return nil
+	return checkSyntax(b, "component", "body")
 }
 
 func (s *Server) getComponent(w http.ResponseWriter, r *http.Request, v viewer) {

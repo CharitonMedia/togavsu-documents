@@ -1,0 +1,1 @@
+<w:p><w:r><w:t xml:space="preserve">IN THE {{ matter.court|upper }}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{% if answers.has_trust %}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Trust case</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{% endif %}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{{ matter.case_number }}</w:t></w:r></w:p>

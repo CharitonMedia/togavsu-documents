@@ -1,0 +1,2 @@
+# DOCX conformance fixtures: XML and expected outlines are compared byte for byte.
+* -text -whitespace

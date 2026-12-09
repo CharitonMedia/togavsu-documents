@@ -1,0 +1,1 @@
+<w:p><w:r><w:t xml:space="preserve">Intro.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{% macro sig(name) %}{{ name }}{% endmacro %}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{% include 'other.docx' %}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">{{ client.full_name|wordwrap }}</w:t></w:r></w:p>

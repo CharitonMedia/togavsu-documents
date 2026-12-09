@@ -197,6 +197,19 @@ func (s *Server) prepare(ctx context.Context, v viewer, ts []Template) ([]prepar
 				return nil, nil, err
 			}
 		}
+		// A body edited since upload may hold tags the engine can't read: refuse the run
+		// with every problem, before asking for any value.
+		problems, err := d.syntaxProblems()
+		if err != nil {
+			refused = append(refused, Missing{TemplateID: t.ID, TemplateName: t.Name, Reason: err.Error()})
+			continue
+		}
+		if len(problems) > zero {
+			for _, pr := range problems {
+				refused = append(refused, Missing{TemplateID: t.ID, TemplateName: t.Name, Reason: pr.String()})
+			}
+			continue
+		}
 		seen := map[string]bool{}
 		for _, n := range append(usedNames.UsedNames(d), tokens...) {
 			if !seen[n] {

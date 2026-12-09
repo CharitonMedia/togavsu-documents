@@ -92,13 +92,20 @@ func (s *Server) renderRun(ctx context.Context, v viewer, matterID string, in ge
 		vals["document_title"] = title
 		if err := renderDoc(p.Doc, vals); err != nil {
 			var ue *undefinedError
-			var te *tagError
+			var se *syntaxError
+			var re *renderError
 			switch {
 			case errors.As(err, &ue):
 				run.ErrorReport = append(run.ErrorReport, Missing{TemplateID: p.T.ID, TemplateName: p.T.Name, Token: ue.Name,
 					Reason: "undefined, in the paragraph starting \"" + ue.Para + "\""})
-			case errors.As(err, &te):
-				run.ErrorReport = append(run.ErrorReport, Missing{TemplateID: p.T.ID, TemplateName: p.T.Name, Reason: te.Error()})
+			case errors.As(err, &se):
+				for _, pr := range se.Problems {
+					run.ErrorReport = append(run.ErrorReport, Missing{TemplateID: p.T.ID, TemplateName: p.T.Name, Reason: pr.String()})
+				}
+			case errors.As(err, &re):
+				run.ErrorReport = append(run.ErrorReport, Missing{TemplateID: p.T.ID, TemplateName: p.T.Name, Reason: re.Error()})
+			case errors.Is(err, errNotWellFormed):
+				run.ErrorReport = append(run.ErrorReport, Missing{TemplateID: p.T.ID, TemplateName: p.T.Name, Reason: err.Error()})
 			default:
 				return nil, nil, err
 			}
