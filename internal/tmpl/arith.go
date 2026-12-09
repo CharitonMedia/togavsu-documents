@@ -113,6 +113,9 @@ func binop(op string, a, b Value) (Value, error) {
 			if bi == zero {
 				return nil, typeErr("integer division or modulo by zero")
 			}
+			if ai == math.MinInt64 && bi == -1 {
+				return nil, overflow()
+			}
 			q, _ := intDivmod(ai, bi)
 			return q, nil
 		case aNum && bNum:

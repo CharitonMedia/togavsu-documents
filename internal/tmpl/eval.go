@@ -1,6 +1,7 @@
 package tmpl
 
 import (
+	"math"
 	"strings"
 	"unicode/utf8"
 )
@@ -561,15 +562,20 @@ func (ev *evaluator) slice(obj Value, sl *SliceExpr) (Value, error) {
 	if given[one] {
 		stop = clamp(idx[one], false)
 	}
-	var picks []int
-	if step > zero {
-		for i := start; i < stop; i += step {
-			picks = append(picks, int(i))
-		}
-	} else {
-		for i := start; i > stop; i += step {
-			picks = append(picks, int(i))
-		}
+	// Count the picks first, as CPython's PySlice_AdjustIndices does, so a huge step
+	// can't overflow the index.
+	var count int64
+	switch {
+	case step > zero && start < stop:
+		count = (stop-start-1)/step + 1
+	case step == math.MinInt64 && stop < start:
+		count = one
+	case step < zero && stop < start:
+		count = (start-stop-1)/(-step) + 1
+	}
+	picks := make([]int, count)
+	for k := range picks {
+		picks[k] = int(start + int64(k)*step)
 	}
 	switch x := obj.(type) {
 	case List:
