@@ -1,0 +1,20 @@
+{% if parties_by_role.child %}
+{% for c in parties_by_role.child %}
+{% if c.age >= 12 %}
+{{ c.first_name }} is {{ c.age }} and may state a preference.
+{% elif c.age >= 10 %}
+{{ c.first_name }} is {{ c.age }}.
+{% else %}
+{{ c.first_name }} is under ten.
+{% endif %}
+{% endfor %}
+{% else %}
+No children.
+{% endif %}
+{% for role in ['client', 'respondent', 'guardian'] %}
+{% for p in parties_by_role[role] %}
+{{ role|capitalize }}: {{ p.full_name }}
+{% else %}
+{{ role|capitalize }}: none listed
+{% endfor %}
+{% endfor %}

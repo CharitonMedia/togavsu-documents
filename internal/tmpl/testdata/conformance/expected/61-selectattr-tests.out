@@ -1,0 +1,19 @@
+a b,d b,c,d
+none: n= s= x=b,c,d b=d
+true: n= s= x=a,b,c,d b=a
+false: n= s= x=a,b,c,d b=b
+boolean: n= s= x=a,b,c,d b=a,b
+integer: n=a,b,d s= x=a,c,d b=c
+float: n=c s= x=a,b,c,d b=
+number: n=a,b,c,d s= x=a,c,d b=a,b,c
+string: n= s=a,b,c,d x=a,b,c,d b=
+mapping: n= s= x=a,b,c b=
+iterable: n= s=a,b,c,d x=a,b b=
+sequence: n= s=a,b,c,d x=a,b b=
+lower: n= s=a,d x=a,b,c b=
+upper: n= s=b x=a,b,c,d b=
+defined: n=a,b,c,d s=a,b,c,d x= b=a,b,c,d
+undefined: n= s= x=a,b,c,d b=
+b,d a,c a
+a,b a,b b,c,d b,c,d a,c,d a c,d a
+a,c b,d a,b,d

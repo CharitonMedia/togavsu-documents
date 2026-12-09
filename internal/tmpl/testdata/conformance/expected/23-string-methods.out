@@ -1,0 +1,7 @@
+['one', 'two', 'three'] ['alpha', 'beta', 'gamma'] ['alpha', 'beta,gamma'] ['a', 'b'] ['a', '', 'b'] [] ['a', 'b c'] ['a', 'b c']
+[padded text] [x] MIXED mixed O'Neil Mc-Donald Jr O'Neil Mc-Donald 3Rd Hello world
+a/b/c a/b-c
+True True True True True
+Avery Sample 2 4VERY S4MPLE
+2026 [1980, 3, 5]
+1:Alpha 2:Beta 3:Gamma 

@@ -1,0 +1,4 @@
+["quote's", 'dq"x', 'both\'"', 'back\\', 'nl\n', 'tab\t', 'é']
+[1.0, 2.5, 1e+16, 1e-05, 0.1, -0.0, 0.3333333333333333] (None, True, False) [[], [()]]
+{'inner': {'deep': 'value'}} {} {'fee_type': 'flat', 'hours': 0, 'retainer': 1500.5, 'notes': None}
+[['first', 1], ['second', 2]] [Undefined]

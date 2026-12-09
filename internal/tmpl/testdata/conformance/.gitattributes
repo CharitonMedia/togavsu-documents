@@ -1,0 +1,3 @@
+# The conformance fixtures are byte-exact: keep line endings, tabs and trailing
+# spaces as they are, and skip whitespace checks on them.
+* -text -whitespace

@@ -1,0 +1,5 @@
+{% for n in [1, 2, 3, 4, 10, 11, 12, 13, 14, 21, 22, 23, 101, 111, 112, 113, 0, -1] %}{{ n|ordinal }} {% endfor %}
+
+{{ '3'|ordinal }} {{ 7.9|ordinal }} {{ true|ordinal }}
+{% for c in parties_by_role.child %}{{ loop.index|ordinal }} child: {{ c.first_name }}
+{% endfor %}

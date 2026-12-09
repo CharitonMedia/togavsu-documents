@@ -1,0 +1,10 @@
+The children are {% for c in parties_by_role.child %}{% if loop.last and not loop.first %} and {% elif not loop.first %}, {% endif %}{{ c.full_name }}{% endfor %}.
+{% for c in parties_by_role.child %}
+{{ c.full_name }}{% if loop.length > 2 and not loop.last %},{% endif %}{% if loop.index == loop.length - 1 %} and{% endif %}
+
+{% endfor %}
+{% for c in parties_by_role.guardian %}
+{{ c.full_name }}
+{% else %}
+No guardian.
+{% endfor %}

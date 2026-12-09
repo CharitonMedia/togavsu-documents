@@ -1,0 +1,6 @@
+{{ today|format_date }} {{ today|format_date('long') }} {{ today|format_date('short') }} {{ today|format_date('year') }} {{ today|format_date('other') }}
+{{ client.birth_date|format_date }} {{ '2026-03-05'|format_date('short') }} {{ '2026-3-5'|format_date }} {{ '2026-10-10'|format_date }}
+[{{ ''|format_date }}] [{{ none|format_date }}] {{ 'not a date'|format_date }} {{ '2026-02-30'|format_date }} {{ '2026-12-09T10:00'|format_date }} {{ '2026-01-01'|format_date('short') }}
+{% for c in parties_by_role.child %}{{ c.first_name }} born {{ c.birth_date|format_date }}{% if not loop.last %}; {% endif %}{% endfor %}
+
+{{ matter.opened_on|format_date }} {{ (today|format_date('year'))|int + 1 }}

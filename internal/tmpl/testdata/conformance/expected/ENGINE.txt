@@ -1,0 +1,3 @@
+jinja2 3.1.2
+filters.py sha256 4be40b918b292bf78f60746671024b1e8b40c74c518ed98bf8cc476f31fcbdab
+cases 62

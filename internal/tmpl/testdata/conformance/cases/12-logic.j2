@@ -1,0 +1,7 @@
+{{ true and false }} {{ true or false }} {{ not true }} {{ not none }}
+{{ 0 or 'fallback' }} {{ 'first' or 'second' }} {{ '' and 'x' }} {{ 'a' and 'b' }}
+{{ none or [] or 'last' }} {{ not 0 and 1 }} {{ not (0 and 1) }}
+{{ true or undefined_name }} {{ false and undefined_name }}
+{% if client.gender == 'Female' and answers.has_children or false %}A{% endif %}
+{% if not answers.flag_no and answers.flag_yes %}B{% endif %}
+{% if answers.flag_no or answers.zero or answers.notes %}C{% else %}D{% endif %}
