@@ -579,6 +579,7 @@ type frame struct {
 	rows    int
 	blocks  int
 	lastTbl bool
+	empty   bool // a content control whose content is now empty
 }
 
 // writer puts a part back together from the rendered pieces.
@@ -699,6 +700,19 @@ func (w *writer) token(i int) {
 			parent.blocks++
 		case "w:tr":
 			parent.rows++
+		case "w:sdtContent":
+			// Rows inside a content control count for the table around it.
+			parent.rows += f.rows
+			parent.empty = f.blocks == zero && f.rows == zero && strings.TrimSpace(f.buf.String()) == ""
+			parent.blocks += f.blocks
+			parent.lastTbl = f.lastTbl
+		case "w:sdt":
+			if f.empty {
+				return // a content control whose paragraphs, rows or cells all went
+			}
+			parent.rows += f.rows
+			parent.blocks++
+			parent.lastTbl = f.lastTbl
 		case "w:tc", "w:footnote", "w:endnote", "w:txbxContent", "w:hdr", "w:ftr":
 			if f.blocks == zero || f.lastTbl {
 				f.buf.WriteString("<w:p/>")

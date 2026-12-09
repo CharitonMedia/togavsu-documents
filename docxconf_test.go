@@ -448,6 +448,9 @@ func wordValid(t *testing.T, b []byte) {
 				if !strings.Contains(x[g.start:elemEnd(tags, i)], "<w:tr") {
 					t.Fatalf("%s: a table with no rows", n)
 				}
+			case g.name == "w:sdtContent" && g.kind == tagSelf,
+				g.name == "w:sdtContent" && g.kind == tagOpen && tags[g.match].start == g.end:
+				t.Fatalf("%s: an empty content control", n)
 			case g.name == "w:tc" && g.kind == tagClose:
 				// The last child of a cell must be a paragraph.
 				prev := tags[i-1]
