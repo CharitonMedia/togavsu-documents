@@ -20,15 +20,15 @@ import (
 // the module never holds a file.
 
 type zipInput struct {
-	Scope      string   `json:"scope"` // matter, folder or selection
+	Scope      string   `json:"scope" enum:"matter,folder,selection"`
 	FolderID   string   `json:"folder_id"`
 	FileIDs    []string `json:"file_ids"`
 	Status     string   `json:"status"`
 	CategoryID string   `json:"category_id"`
-	Versions   string   `json:"versions"` // current or all
+	Versions   string   `json:"versions" enum:"current,all"`
 	Markdown   bool     `json:"with_markdown"`
-	Layout     string   `json:"layout"`     // folders or flat; empty is the setting
-	Quarantine string   `json:"quarantine"` // empty, include or leave_out
+	Layout     string   `json:"layout" enum:"folders,flat"`          // empty is the setting
+	Quarantine string   `json:"quarantine" enum:"include,leave_out"` // empty refuses when a file is held
 }
 
 // Entry is one zip entry: a version, or a version's Markdown copy.
