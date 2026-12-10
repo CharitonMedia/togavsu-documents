@@ -43,6 +43,13 @@ type answerInput struct {
 	form url.Values
 }
 
+// runInput is a generate or test request as JSON: the run's fields plus the answers to
+// the questions, by question name.
+type runInput struct {
+	generateInput
+	Answers map[string]any `json:"answers"`
+}
+
 // readRun reads the assemble form or a JSON run request, answers included.
 func readRun(r *http.Request) (generateInput, error) {
 	var in generateInput

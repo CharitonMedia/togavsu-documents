@@ -78,8 +78,12 @@ func TestOpenAPIListsEveryEndpoint(t *testing.T) {
 				t.Errorf("%s: query parameter %s not declared", key, q)
 			}
 		}
-		if _, ok := op["requestBody"]; ok != hasBody(rt.Method) {
+		body, ok := op["requestBody"].(map[string]any)
+		if ok != hasBody(rt.Method) {
 			t.Errorf("%s: requestBody declared = %v", key, ok)
+		}
+		if ok {
+			checkBody(t, key, rt, body)
 		}
 	}
 	ops := 0
@@ -88,6 +92,32 @@ func TestOpenAPIListsEveryEndpoint(t *testing.T) {
 	}
 	if ops != listed {
 		t.Errorf("OpenAPI has %d operations, routes have %d JSON endpoints", ops, listed)
+	}
+}
+
+// checkBody checks a declared body: each field the endpoint requires is a field of its
+// type, and an upload takes a multipart file.
+func checkBody(t *testing.T, key string, rt route, body map[string]any) {
+	t.Helper()
+	content, _ := body["content"].(map[string]any)
+	js, _ := content["application/json"].(map[string]any)
+	schema, _ := js["schema"].(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	if rt.In != nil && len(props) == zero {
+		t.Errorf("%s: the body type has no fields", key)
+	}
+	for _, f := range rt.Require {
+		if _, ok := props[f]; !ok {
+			t.Errorf("%s: required field %s is not a body field", key, f)
+		}
+	}
+	if rt.Upload {
+		mp, _ := content["multipart/form-data"].(map[string]any)
+		ms, _ := mp["schema"].(map[string]any)
+		mprops, _ := ms["properties"].(map[string]any)
+		if mprops["file"] == nil {
+			t.Errorf("%s: an upload without a multipart file field", key)
+		}
 	}
 }
 

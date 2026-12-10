@@ -55,7 +55,7 @@ var conditionOps = []struct{ Key, Label string }{
 // Question is one question a template or package asks on the assemble page.
 type Question struct {
 	Name     string           `json:"name"`
-	Type     string           `json:"type"`
+	Type     string           `json:"type" enum:"text,long_text,number,money,date,yes_no,choice,group"`
 	Label    string           `json:"label"`
 	Help     string           `json:"help,omitempty"`
 	Required bool             `json:"required,omitempty"`

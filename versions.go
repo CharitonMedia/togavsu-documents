@@ -119,7 +119,7 @@ func (s *Server) writable(ctx context.Context, v viewer, f coreFile) error {
 }
 
 type noteInput struct {
-	Label string `json:"label"`
+	Label string `json:"label" enum:"sent,signed,filed,reviewed,other"`
 	Note  string `json:"note"`
 }
 

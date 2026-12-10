@@ -435,13 +435,13 @@ func (s *Server) listLibrary(w http.ResponseWriter, r *http.Request, v viewer) {
 
 // templateInput is the template metadata form.
 type templateInput struct {
-	Mode            string   `json:"mode"` // upload, blank or from_file
+	Mode            string   `json:"mode" enum:"upload,blank,from_file"`
 	FileID          string   `json:"file_id"`
 	Name            string   `json:"name"`
 	DocClass        string   `json:"doc_class"`
 	Topics          []string `json:"topics"`
 	Description     string   `json:"description"`
-	Output          string   `json:"output"`
+	Output          string   `json:"output" enum:"docx,docx_and_pdf"`
 	AttorneyOnly    bool     `json:"attorney_only"`
 	CategoryID      string   `json:"category_id"`
 	PracticeAreaIDs []string `json:"practice_area_ids"`
@@ -947,6 +947,11 @@ func (s *Server) checkTemplateHandler(w http.ResponseWriter, r *http.Request, v 
 
 // saveSlots maps the template's slots to components. Every slot in the body must be
 // mapped, to an active component whose parts a slot can copy.
+// slotsInput maps each slot of a template to a component id.
+type slotsInput struct {
+	Slots map[string]string `json:"slots"`
+}
+
 func (s *Server) saveSlots(w http.ResponseWriter, r *http.Request, v viewer) {
 	ctx := r.Context()
 	t, err := s.template(ctx, r.PathValue("id"))
@@ -954,9 +959,7 @@ func (s *Server) saveSlots(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	var in struct {
-		Slots map[string]string `json:"slots"`
-	}
+	var in slotsInput
 	if err := bind(r, &in); err != nil {
 		s.fail(w, r, err)
 		return
@@ -1041,10 +1044,10 @@ func (s *Server) saveSlots(w http.ResponseWriter, r *http.Request, v viewer) {
 // Components.
 
 type componentInput struct {
-	Mode        string `json:"mode"`
+	Mode        string `json:"mode" enum:"upload,blank,from_file"`
 	FileID      string `json:"file_id"`
 	Name        string `json:"name"`
-	Category    string `json:"category"`
+	Category    string `json:"category" enum:"caption,signature,certificate,letterhead,other"`
 	Description string `json:"description"`
 }
 

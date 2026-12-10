@@ -147,7 +147,7 @@ func (s *Server) widgetAPI(w http.ResponseWriter, r *http.Request, v viewer) {
 }
 
 type statusInput struct {
-	Status string `json:"status"`
+	Status string `json:"status" enum:"draft,final"`
 }
 
 // setDraftStatus marks a generated file final or draft through markFileStatus.
