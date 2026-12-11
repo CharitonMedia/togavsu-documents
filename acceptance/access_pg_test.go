@@ -40,7 +40,7 @@ func TestMODDOC37SearchQuickHelp(t *testing.T) {
 	_ = json.Unmarshal([]byte(r.Body), &help)
 	agents := false
 	for _, p := range help.Data {
-		agents = agents || strings.HasSuffix(p.ID, "agents")
+		agents = agents || p.ID == "agents" || strings.HasSuffix(p.ID, ".agents")
 	}
 	if len(help.Data) != 7 || !agents {
 		t.Fatalf("%d help pages: %s", len(help.Data), r.Body)

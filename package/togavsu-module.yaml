@@ -203,7 +203,7 @@ help:
         - setDraftStatus takes `status` (draft or final) and works only on files this module generated. listDrafts filters by `status` and `matter_id`.
         - copyVersion copies a version as a new file, such as `Motion (from v2).docx`. compareVersions takes query parameters `a` and `b`, the two version numbers.
         - saveAttorney saves every profile field; a field left out is saved empty.
-        - releaseFile works only on a trashed file the module holds, and needs `confirm_name` for a template or component body. It takes the template or component out of the library; generated files and their run history stay.
+        - releaseFile works only on a trashed file the module holds, and needs `confirm_name` for a template or component body. Releasing a template or component takes it out of the library, and the files generated from it and their run history stay. Releasing a generated file or PDF takes it off its run. After release, the core can purge the trashed file.
 events: [file.updated, file.trashed]
 data:
   extends:

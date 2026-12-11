@@ -177,6 +177,12 @@ help:
       covers: [/modules/documents/tabs/templates]
       body: |
         Admins keep each attorney's bar number, bar state, courtesy title and signature line for signature blocks.
+    - id: agents
+      title: Agent endpoints
+      keywords: [api, agent, openapi]
+      covers: []
+      body: |
+        The JSON endpoints under /m/documents/api/, the context-token steps, and what each operation takes.
 events: [file.updated, file.trashed]
 data:
   extends:
