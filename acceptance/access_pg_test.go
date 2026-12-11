@@ -11,7 +11,7 @@ import (
 	"github.com/CharitonMedia/togavsu/pkg/modulekit/coretest"
 )
 
-// MOD-DOC-37: quick-create opens a matter picker and then the assemble page; the six
+// MOD-DOC-37: quick-create opens a matter picker and then the assemble page; the seven
 // help pages are in the guide; search finds active templates for admin, attorney and
 // staff.
 func TestMODDOC37SearchQuickHelp(t *testing.T) {
@@ -37,7 +37,7 @@ func TestMODDOC37SearchQuickHelp(t *testing.T) {
 		t.Fatalf("help pages %d %s", r.Code, r.Body)
 	}
 	_ = json.Unmarshal([]byte(r.Body), &help)
-	if len(help.Data) != 6 {
+	if len(help.Data) != 7 || !strings.Contains(r.Body, `"agents"`) {
 		t.Fatalf("%d help pages: %s", len(help.Data), r.Body)
 	}
 	if g := k.Staff.Do("GET", "/help/guide", nil); g.Code != http.StatusOK || !strings.Contains(g.Body, "Documents and templates") {

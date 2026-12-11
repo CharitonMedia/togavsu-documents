@@ -116,7 +116,7 @@ help:
         - **Archive** takes a template, package, or component out of every picker; its file and history stay.
         - **Attorney profiles** and **Release**, both admin-only, are linked from the Templates tab.
 
-        Every action is also a JSON endpoint under `/m/documents/api/`, described at `/m/documents/api/openapi.json`, for agents with a context token.
+        Most of these actions are also JSON endpoints under `/m/documents/api/`, described at `/m/documents/api/openapi.json`; editing a body happens in the editor. See **Agent endpoints**.
     - id: tokens
       title: Template tokens and slots
       keywords: [token, merge field, slot, component]
@@ -190,21 +190,21 @@ help:
       keywords: [api, agent, openapi]
       covers: []
       body: |
-        Every screen action is a JSON endpoint under `/m/documents/api/` with a context token from `POST /api/v1/modules/documents/context-tokens`. The OpenAPI document is at `/m/documents/api/openapi.json`.
+        The OpenAPI document is at `/m/documents/api/openapi.json`, and the operations below are JSON endpoints under `/m/documents/api/`. Editing a template or component body happens in the editor, not through these endpoints.
 
         Reads: GET library, search, templates/{id}, templates/{id}/check, templates/{id}/questions, components/{id}, packages/{id}, packages/{id}/questions, matters/{matter_id}/pickers, matters/{matter_id}/assemble, matters/{matter_id}/runs, matters/{matter_id}/zips, drafts, widget/drafts, files/{file_id}/versions, files/{file_id}/compare, attorneys (admin), release (admin).
         Actions: POST templates, PATCH templates/{id}, POST templates/{id} (form), POST templates/{id}/archive, POST templates/{id}/unarchive, POST templates/{id}/slots, POST templates/{id}/questions, POST templates/{id}/test; POST components, PATCH components/{id}, POST components/{id} (form), POST components/{id}/archive, POST components/{id}/unarchive; POST packages, PATCH packages/{id}, POST packages/{id} (form), POST packages/{id}/archive, POST packages/{id}/unarchive, POST packages/{id}/questions; POST matters/{matter_id}/generate, POST runs/{id}/retry-pdf; POST drafts/{file_id}/status; POST matters/{matter_id}/zip; POST files/{file_id}/versions/{number}/note, POST files/{file_id}/versions/{number}/copy; POST attorneys/{user_id} (admin), POST release/{file_id} (admin).
-        To call them, post `{}` to `POST /api/v1/modules/documents/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header.
-        All endpoints require the context token. Admin endpoints (attorneys, release) require the admin role. Other endpoints accept admin, attorney, or staff roles.
-        createTemplate and createComponent accept multipart file uploads in the `file` field. updateTemplateForm, updateComponentForm, and updatePackageForm accept form posts with the same fields as their PATCH counterparts.
-        generateOnMatter requires a matter_id in the path and values for every token the template needs. testTemplate returns a preview DOCX that is not saved.
-        downloadMatterZip takes scope, folder_id, file_ids, status, category_id, versions, with_markdown, layout, and quarantine options. The zip is recorded and a timeline entry is written.
-        setDraftStatus requires status (draft or final). Only generated files on a matter can change status.
-        archive and unarchive actions are available for templates, components, and packages.
-        saveVersionNote saves a note and label (sent, signed, filed, reviewed, or other) for a version. copyVersion copies a version as a new file named "<name> (from v<n>)". compareVersions needs query parameters a and b for the two version numbers.
-        listDrafts and listWidgetDrafts filter by status (draft or final) and matter_id. The widget returns the top eight drafts from the last drafts_window_days.
-        listMatterPickers returns active templates and packages for the matter's practice area. assembleOnMatter resolves every token for a template or package on the matter.
-        saveAttorney saves all profile fields; a field left out is saved empty. releaseFile requires confirm_name for a template or component body.
+
+        To call them, post `{}` to `POST /api/v1/modules/documents/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header. The OpenAPI document and the `/m/documents/api/` index need no token. The attorneys and release operations need the admin role; the rest accept admin, attorney, or staff.
+
+        - createTemplate and createComponent take a multipart upload in the `file` field. The form versions of the template, component, and package updates take the same fields as their PATCH versions.
+        - generateOnMatter takes `template_id` or `package_id`. The server fills the tokens it knows and reads typed values from `values` and question responses from `answers`. testTemplate needs a `matter_id` in its body and returns a preview DOCX that is not saved.
+        - assembleOnMatter shows how each token resolves on the matter: a token it can't fill is marked `needs_input`, and questions come back separately. listMatterPickers returns active templates and packages for the matter's practice area and those with no practice area; on a matter with no practice area it returns every active one.
+        - testTemplate and downloadMatterZip return files, not JSON. The ZIP takes scope, folder_id, file_ids, status, category_id, versions, with_markdown, layout, and quarantine options. After a completed download, the module tries to record it on the matter timeline.
+        - setDraftStatus takes `status` (draft or final); only generated files on a matter have a status. listDrafts filters by `status` and `matter_id`. listWidgetDrafts returns up to eight drafts from the last drafts_window_days.
+        - saveVersionNote saves a note and a label (sent, signed, filed, reviewed, or other). copyVersion copies a version as a new file, such as `Motion (from v2).docx`. compareVersions takes query parameters `a` and `b`, the two version numbers.
+        - saveAttorney saves every profile field; a field left out is saved empty.
+        - releaseFile works only on a trashed file the module holds, and needs `confirm_name` for a template or component body. Releasing a template or component deletes it from the library along with its related records.
 events: [file.updated, file.trashed]
 data:
   extends:
