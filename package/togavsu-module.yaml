@@ -185,6 +185,26 @@ help:
 
         - These four fill the `{{attorney_bar_number}}`, `{{attorney_bar_state}}`, `{{attorney_courtesy_name}}`, and `{{attorney_signature_line}}` tokens.
         - The courtesy title is only what you type. With none, staff type the title and last name, such as "Ms. Avery," on the assemble form.
+    - id: agents
+      title: Agent endpoints
+      keywords: [api, agent, openapi]
+      covers: []
+      body: |
+        Every screen action is a JSON endpoint under `/m/documents/api/` with a context token from `POST /api/v1/modules/documents/context-tokens`. The OpenAPI document is at `/m/documents/api/openapi.json`.
+
+        Reads: GET library, search, templates/{id}, templates/{id}/check, templates/{id}/questions, components/{id}, packages/{id}, packages/{id}/questions, matters/{matter_id}/pickers, matters/{matter_id}/assemble, matters/{matter_id}/runs, matters/{matter_id}/zips, drafts, widget/drafts, files/{file_id}/versions, files/{file_id}/compare, attorneys (admin), release (admin).
+        Actions: POST templates, PATCH templates/{id}, POST templates/{id} (form), POST templates/{id}/archive, POST templates/{id}/unarchive, POST templates/{id}/slots, POST templates/{id}/questions, POST templates/{id}/test; POST components, PATCH components/{id}, POST components/{id} (form), POST components/{id}/archive, POST components/{id}/unarchive; POST packages, PATCH packages/{id}, POST packages/{id} (form), POST packages/{id}/archive, POST packages/{id}/unarchive, POST packages/{id}/questions; POST matters/{matter_id}/generate, POST runs/{id}/retry-pdf; POST drafts/{file_id}/status; POST matters/{matter_id}/zip; POST files/{file_id}/versions/{number}/note, POST files/{file_id}/versions/{number}/copy; POST attorneys/{user_id} (admin), POST release/{file_id} (admin).
+        To call them, post `{}` to `POST /api/v1/modules/documents/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header.
+        All endpoints require the context token. Admin endpoints (attorneys, release) require the admin role. Other endpoints accept admin, attorney, or staff roles.
+        createTemplate and createComponent accept multipart file uploads in the `file` field. updateTemplateForm, updateComponentForm, and updatePackageForm accept form posts with the same fields as their PATCH counterparts.
+        generateOnMatter requires a matter_id in the path and values for every token the template needs. testTemplate returns a preview DOCX that is not saved.
+        downloadMatterZip takes scope, folder_id, file_ids, status, category_id, versions, with_markdown, layout, and quarantine options. The zip is recorded and a timeline entry is written.
+        setDraftStatus requires status (draft or final). Only generated files on a matter can change status.
+        archive and unarchive actions are available for templates, components, and packages.
+        saveVersionNote saves a note and label (sent, signed, filed, reviewed, or other) for a version. copyVersion copies a version as a new file named "<name> (from v<n>)". compareVersions needs query parameters a and b for the two version numbers.
+        listDrafts and listWidgetDrafts filter by status (draft or final) and matter_id. The widget returns the top eight drafts from the last drafts_window_days.
+        listMatterPickers returns active templates and packages for the matter's practice area. assembleOnMatter resolves every token for a template or package on the matter.
+        saveAttorney saves all profile fields; a field left out is saved empty. releaseFile requires confirm_name for a template or component body.
 events: [file.updated, file.trashed]
 data:
   extends:
