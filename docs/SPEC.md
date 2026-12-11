@@ -461,7 +461,7 @@ Module rows point at files with `ON DELETE RESTRICT`, so the core refuses to pur
 
 ### 7.11 Search, quick-create, help and access
 
-- **MOD-DOC-37** `/search?q=withdraw` returns active templates whose name, topics or description match, for admin, attorney and staff. Quick-create opens a matter picker (`listMatter`) and then the assemble page. The seven help pages appear under "Documents and templates" in the guide.
+- **MOD-DOC-37** `/search?q=withdraw` returns active templates whose name, topics or description match, for admin, attorney and staff. Quick-create opens a matter picker (`listMatter`) and then the assemble page. The seven help pages appear in the guide's documents section, with "Documents and templates" as the overview title.
 - **MOD-DOC-38** Accountant and client viewers get 404 on every module page and endpoint, and the widget isn't offered to them.
 - **MOD-DOC-39** Uninstall with keep data leaves `mod_documents` locked and a reinstall reads it; delete data drops it after a backup and typed confirmation (PRD 9.9). Library and generated files stay in the core.
 

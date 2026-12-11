@@ -29,6 +29,7 @@ func TestMODDOC37SearchQuickHelp(t *testing.T) {
 
 	var help struct {
 		Data []struct {
+			ID    string `json:"id"`
 			Title string `json:"title"`
 		} `json:"data"`
 	}
@@ -37,7 +38,11 @@ func TestMODDOC37SearchQuickHelp(t *testing.T) {
 		t.Fatalf("help pages %d %s", r.Code, r.Body)
 	}
 	_ = json.Unmarshal([]byte(r.Body), &help)
-	if len(help.Data) != 7 || !strings.Contains(r.Body, `"agents"`) {
+	agents := false
+	for _, p := range help.Data {
+		agents = agents || strings.HasSuffix(p.ID, "agents")
+	}
+	if len(help.Data) != 7 || !agents {
 		t.Fatalf("%d help pages: %s", len(help.Data), r.Body)
 	}
 	if g := k.Staff.Do("GET", "/help/guide", nil); g.Code != http.StatusOK || !strings.Contains(g.Body, "Documents and templates") {
