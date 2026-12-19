@@ -46,8 +46,9 @@ func TestMODTPL10ForBlockOnCore(t *testing.T) {
 }
 
 // MOD-TPL-11: an undefined name stops the run naming it and its paragraph. A field the
-// viewer can't read (a walled matter's values, or a contact identifier staff can't
-// see) is undefined, so the run stops rather than printing a blank.
+// viewer can't read (a walled matter's values) is undefined, so the run stops rather
+// than printing a blank. The contact identifier (SSN or EIN) fills for attorneys, staff
+// and admins alike.
 func TestMODTPL11UndefinedOnCore(t *testing.T) {
 	k := installed(t)
 	k.needsGeneration()
@@ -62,19 +63,25 @@ func TestMODTPL11UndefinedOnCore(t *testing.T) {
 		t.Fatal("a refused run published or wrote an event")
 	}
 
-	// The contact identifier, when the core takes one: staff get null for it, so the
-	// name is undefined for them; the attorney's run fills it.
+	// The contact identifier, when the core takes one: the attorney's run fills it, and
+	// so does a staff member's once the core gives staff the identifier as it gives
+	// attorneys (the core's staff access change). On a pinned core that still withholds
+	// it from staff, the staff run is not checked here; the fakecore suite covers it.
 	const synthetic = "900-55-0042"
 	idTm := k.template(coretest.Attorney, "Identity affidavit", docx(para("Affiant {{ client.full_name }}, number {{ client.identifier }}.")), nil)
 	if res := k.Admin.Do("PATCH", "/api/v1/contacts/"+w.Avery, map[string]any{"identifier": synthetic}); res.Code == http.StatusOK {
-		r = k.want(k.generate(coretest.Staff, w.Matter, map[string]any{"template_id": idTm.ID}), http.StatusUnprocessableEntity)
-		if !strings.Contains(r.Body, "client.identifier") || strings.Contains(r.Body, synthetic) {
-			t.Fatalf("staff run: %s", r.Body)
+		whos := []string{coretest.Attorney}
+		if got, _ := k.Staff.Must(http.StatusOK, "GET", "/api/v1/contacts/"+w.Avery, nil).JSON["identifier"].(string); got == synthetic {
+			whos = append(whos, coretest.Staff)
+		} else {
+			t.Logf("this core withholds the identifier from staff, so only the attorney run is checked")
 		}
-		var run documents.Run
-		k.decode(k.want(k.generate(coretest.Attorney, w.Matter, map[string]any{"template_id": idTm.ID}), http.StatusCreated), &run)
-		if got := k.text(run.FileIDs[0]); !strings.Contains(got, "Affiant Avery Sample, number "+synthetic+".") {
-			t.Fatalf("attorney draft: %s", got)
+		for _, who := range whos {
+			var run documents.Run
+			k.decode(k.want(k.generate(who, w.Matter, map[string]any{"template_id": idTm.ID}), http.StatusCreated), &run)
+			if got := k.text(run.FileIDs[0]); !strings.Contains(got, "Affiant Avery Sample, number "+synthetic+".") {
+				t.Fatalf("%s draft: %s", who, got)
+			}
 		}
 		k.nowhere(synthetic)
 	} else {

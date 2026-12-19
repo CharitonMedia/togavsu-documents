@@ -14,7 +14,7 @@
 <h2>Templates</h2>
 {{if not $d.Lib.Templates}}<p>No templates match.</p>{{else}}
 <table><thead><tr><th>Name</th><th>Class</th><th>Topics</th><th>Output</th><th>Status</th></tr></thead><tbody>
-{{range $d.Lib.Templates}}<tr{{if eq .ID $d.Selected}} class="selected"{{end}}><td><a href="{{link $c (print "/templates/" .ID)}}">{{.Name}}</a>{{if .AttorneyOnly}} <span class="tag">Attorney only</span>{{end}}<br><small>{{.Description}}</small></td><td>{{.DocClass}}</td><td>{{join .Topics ", "}}</td><td>{{if eq .Output "docx_and_pdf"}}DOCX and PDF{{else}}DOCX{{end}}</td><td>{{.Status}}</td></tr>
+{{range $d.Lib.Templates}}<tr{{if eq .ID $d.Selected}} class="selected"{{end}}><td><a href="{{link $c (print "/templates/" .ID)}}">{{.Name}}</a>{{if .AttorneyOnly}} <span class="tag">Firm only</span>{{end}}<br><small>{{.Description}}</small></td><td>{{.DocClass}}</td><td>{{join .Topics ", "}}</td><td>{{if eq .Output "docx_and_pdf"}}DOCX and PDF{{else}}DOCX{{end}}</td><td>{{.Status}}</td></tr>
 {{end}}</tbody></table>{{end}}
 
 <h2>Packages</h2>
@@ -68,7 +68,7 @@
 <label>Output <select name="output"><option value="docx">DOCX</option>
 {{if .Grants.Editor}}<option value="docx_and_pdf"{{with .T}}{{if eq .Output "docx_and_pdf"}} selected{{end}}{{end}}>DOCX and PDF</option>{{else}}<option value="docx_and_pdf" disabled>DOCX and PDF (Needs the editor permission)</option>{{end}}
 </select></label>
-<label><input type="checkbox" name="attorney_only" value="true"{{with .T}}{{if .AttorneyOnly}} checked{{end}}{{end}}> Outputs are attorney only</label>
+<label><input type="checkbox" name="attorney_only" value="true"{{with .T}}{{if .AttorneyOnly}} checked{{end}}{{end}}> Outputs are firm only (clients can't see them)</label>
 {{if .Grants.DocTender}}<label>Category hint <select name="category_id"><option value="">None</option>{{$cat := ""}}{{with .T}}{{$cat = .CategoryID}}{{end}}{{range .Categories}}<option value="{{.ID}}"{{if eq .ID $cat}} selected{{end}}>{{.Key}}</option>{{end}}</select></label>{{end}}
 <fieldset><legend>Practice areas (none means every matter)</legend>
 {{$t := .T}}{{range $a := .Areas}}<label><input type="checkbox" name="practice_area_ids" value="{{$a.ID}}"{{with $t}}{{if has .PracticeAreaIDs $a.ID}} checked{{end}}{{end}}> {{$a.Name}}</label>{{end}}

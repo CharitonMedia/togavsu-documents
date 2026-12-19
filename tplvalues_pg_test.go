@@ -76,52 +76,33 @@ func TestPGValuesObjects(t *testing.T) {
 	e.assertNowhere(testSSN)
 }
 
-// MOD-TPL-11: a contact field the viewer can't read under the attorney-only rule is
-// undefined, and generation stops naming it, publishing nothing. The attorney who may
-// read it generates. The number appears in no table, log, event or refusal.
-func TestPGMODTPL11AttorneyOnlyFieldUndefined(t *testing.T) {
+// MOD-TPL-11 and the client SSN merge field: attorneys and staff both read the client's
+// SSN or EIN, so client.identifier fills for each of them on Generate and on Test with
+// matter. The number appears in no table, log, event or response, only in the drafts.
+func TestPGMODTPL11IdentifierFillsForFirm(t *testing.T) {
 	e := newEnv(t)
 	e.valuesWorld()
 	att, staff := e.tok(e.attorney), e.tok(e.staff)
 	tm := e.uploadTemplate(att, "Identity affidavit", makeDOCX(t, para("Affiant {{ client.full_name }}, number {{ client.identifier }}."), nil), nil)
 
-	files, events := len(e.core.Files), len(e.core.EventsCopy())
-	r := e.generate(staff, e.matter.ID, map[string]any{"template_id": tm.ID})
-	e.want(r, http.StatusUnprocessableEntity)
-	var body struct {
-		Message string    `json:"message"`
-		Missing []Missing `json:"missing"`
+	for _, tok := range []string{staff, att} {
+		r := e.generate(tok, e.matter.ID, map[string]any{"template_id": tm.ID})
+		e.want(r, http.StatusCreated)
+		var run Run
+		r.json(t, &run)
+		if !strings.Contains(e.fileText(run.FileIDs[0]), "number "+testSSN+".") {
+			t.Fatal("the draft lacks the SSN")
+		}
+		if strings.Contains(r.str(), testSSN) {
+			t.Fatal("a response holds the number")
+		}
+		pr := e.do(http.MethodPost, "/api/templates/"+tm.ID+"/test", tok, map[string]any{"matter_id": e.matter.ID})
+		if pr.Status != http.StatusOK {
+			t.Fatalf("preview: %d %s", pr.Status, pr.Body)
+		}
 	}
-	r.json(t, &body)
-	if len(body.Missing) != 1 || body.Missing[0].Token != "client.identifier" || body.Missing[0].TemplateName != "Identity affidavit" ||
-		!strings.Contains(body.Missing[0].Reason, `"Affiant {{ client.full_name }}, number`) {
-		t.Fatalf("refusal: %s", r.Body)
-	}
-	if len(e.core.Files) != files || len(e.core.EventsCopy()) != events {
-		t.Fatal("a stopped run published a file or wrote an event")
-	}
-	if n := e.count(`SELECT count(*) FROM generation_runs WHERE outcome = 'failed' AND error_report::text LIKE '%client.identifier%'`); n != 1 {
-		t.Fatalf("%d failed runs name the field", n)
-	}
-	// The same field is undefined on Test with matter for staff.
-	pr := e.do(http.MethodPost, "/api/templates/"+tm.ID+"/test", staff, map[string]any{"matter_id": e.matter.ID})
-	if pr.Status != http.StatusUnprocessableEntity || !strings.Contains(pr.str(), "client.identifier") {
-		t.Fatalf("preview: %d %s", pr.Status, pr.Body)
-	}
-
-	// The attorney may read it.
-	r = e.generate(att, e.matter.ID, map[string]any{"template_id": tm.ID})
-	e.want(r, http.StatusCreated)
-	var run Run
-	r.json(t, &run)
-	if !strings.Contains(e.fileText(run.FileIDs[0]), "number "+testSSN+".") {
-		t.Fatal("the attorney's draft lacks the field")
-	}
-	// The no-secrets check: the number is only in the attorney's own draft file.
+	// The no-secrets check: the number is only in the drafts.
 	e.assertNowhere(testSSN)
-	if strings.Contains(r.str(), testSSN) || strings.Contains(pr.str(), testSSN) {
-		t.Fatal("a response holds the number")
-	}
 }
 
 // Walls: a contact the core hides is left out of its party, and a template using its

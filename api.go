@@ -256,7 +256,7 @@ type coreContact struct {
 	AlsoKnownAs      []string  `json:"also_known_as"`
 	DateOfBirth      string    `json:"date_of_birth"`
 	CustomFields     []cfValue `json:"custom_fields"`
-	// Identifier is attorney-only: the core sends it only to a viewer who may read it,
+	// Identifier is the SSN or EIN. The core sends it to attorneys, staff and admins,
 	// as text or as {"redacted": false, "value": ...}. It is read for one run and never
 	// stored or logged.
 	Identifier json.RawMessage `json:"identifier"`
