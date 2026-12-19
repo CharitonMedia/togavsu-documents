@@ -1,5 +1,7 @@
 package documents
 
+import "time"
+
 // Fixed numbers, spelled as arithmetic: the convention of the core's example module
 // matter-clock, so the core's settings source check (modulekit.CheckSource, AC-030) can
 // tell a fixed rule from a tunable. Each is a rule of the spec or of a format the module
@@ -61,3 +63,9 @@ var paraWords = two * two * two
 
 // maxBody: a JSON run request is read up to 8 MiB, the same bound bind uses.
 var maxBody = int64(one) << (ten + ten + three)
+
+// layoutWait is how long a screen waits for the core to answer the viewer's layout:
+// three seconds, in nanoseconds. A core that takes the connection and never answers
+// must not hold the screen; past the wait the screen draws its panels in the manifest's
+// order, with no setup bar. It bounds only the layout read, never the data reads.
+var layoutWait = time.Duration(1000 * 1000 * 1000 * three)

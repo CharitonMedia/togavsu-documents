@@ -33,7 +33,7 @@ func (s *Server) testPage(w http.ResponseWriter, r *http.Request, v viewer) {
 			return
 		}
 		ms := matchMatters(all, q.Get("q"))
-		s.page(w, r, v, "test_pick", "Test with matter: "+t.Name, nil, map[string]any{"T": t, "Q": q.Get("q"), "Matters": ms})
+		s.arrangedPage(w, r, v, "test-pick", "Test with matter: "+t.Name, nil, map[string]any{"T": t, "Q": q.Get("q"), "Matters": ms})
 		return
 	}
 	m, err := s.getMatter(ctx, v.Token, matterID)
@@ -53,7 +53,7 @@ func (s *Server) testPage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "test", "Test with matter: "+t.Name, &m, map[string]any{"T": t, "A": a, "In": in, "Questions": qh,
+	s.arrangedPage(w, r, v, "test", "Test with matter: "+t.Name, &m, map[string]any{"T": t, "A": a, "In": in, "Questions": qh,
 		"Repeating": repeating})
 }
 

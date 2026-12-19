@@ -24,7 +24,7 @@ import (
 const ID = "documents"
 
 // Version is the module version from the manifest.
-const Version = "1.1.0"
+const Version = "1.1.1"
 
 // Prefix is where the core serves the module's pages (PRD 9.4).
 const Prefix = "/m/" + ID
@@ -95,5 +95,6 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /events", s.events)
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
 	m.HandleFunc("GET /static/{name}", s.static)
+	m.Handle("POST /layout/", s.layoutForms())
 	return m
 }
