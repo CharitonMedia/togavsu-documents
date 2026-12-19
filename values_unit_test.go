@@ -2,6 +2,7 @@ package documents
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"reflect"
@@ -299,5 +300,33 @@ func TestQuestionRows(t *testing.T) {
 	rows := editorRows(clean)
 	if len(rows) != 4+3 || rows[2].Group != "children" || rows[1].WhenValue != "yes" {
 		t.Fatalf("rows %+v", rows)
+	}
+}
+
+// Staff can use an identifier returned by the core. An empty staff response is
+// ambiguous on older cores, so it stays undefined, as do redacted values.
+func TestIdentifierValueByRole(t *testing.T) {
+	const num = "900-55-0042"
+	for _, c := range []struct {
+		roles []string
+		raw   string
+		want  any
+		ok    bool
+	}{
+		{[]string{"staff"}, `"` + num + `"`, num, true},
+		{[]string{"attorney"}, `{"redacted":false,"value":"` + num + `"}`, num, true},
+		{[]string{"staff"}, `null`, nil, false},
+		{[]string{"staff"}, `""`, nil, false},
+		{[]string{"staff"}, ``, nil, false},
+		{[]string{"attorney"}, `null`, nil, true},
+		{[]string{"admin"}, ``, nil, true},
+		{[]string{"staff"}, `{"redacted":true}`, nil, false},
+		{[]string{"client"}, `null`, nil, false},
+		{[]string{"accountant"}, `null`, nil, false},
+	} {
+		got, ok := valueBuilder{v: viewer{Roles: c.roles}}.identifier(json.RawMessage(c.raw))
+		if got != c.want || ok != c.ok {
+			t.Errorf("%v %s: got %v %v, want %v %v", c.roles, c.raw, got, ok, c.want, c.ok)
+		}
 	}
 }

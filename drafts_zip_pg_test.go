@@ -177,7 +177,7 @@ func TestPGDocumentsZip(t *testing.T) {
 	z := e.zipWorld()
 	staff := e.tok(e.staff)
 
-	// 28: whole matter as staff.
+	// 28: whole matter as staff, firm-only (attorney_only) files included.
 	before := e.core.DownloadCount()
 	r := e.zip(staff, map[string]any{})
 	e.want(r, 200)
@@ -185,14 +185,14 @@ func TestPGDocumentsZip(t *testing.T) {
 		t.Fatalf("zip name: %s", cd)
 	}
 	entries := zipEntries(t, r.Body)
-	if got := names(entries); got != "Correspondence/Letter.docx|Correspondence/Reply.pdf|Pleadings/Answer.docx|Pleadings/Petition.docx|Unfiled/Notes.txt" {
+	if got := names(entries); got != "Correspondence/Letter.docx|Correspondence/Reply.pdf|Pleadings/Answer.docx|Pleadings/Petition.docx|Unfiled/Notes.txt|Unfiled/Strategy.docx" {
 		t.Fatalf("entries %s", got)
 	}
 	if string(entries["Pleadings/Petition.docx"]) != "petition v2" {
 		t.Fatal("not the current version")
 	}
 	b := e.lastBulk()
-	if b.Status != "complete" || b.EntryCount != 5 || len(b.Items) != 5 || b.ByteCount != int64(len(r.Body)) {
+	if b.Status != "complete" || b.EntryCount != 6 || len(b.Items) != 6 || b.ByteCount != int64(len(r.Body)) {
 		t.Fatalf("manifest %+v", b)
 	}
 	for _, it := range b.Items {
@@ -204,14 +204,14 @@ func TestPGDocumentsZip(t *testing.T) {
 			t.Fatalf("version number %d", it.VersionNumber)
 		}
 	}
-	if n := e.core.DownloadCount() - before; n != 5 {
-		t.Fatalf("%d file.downloaded, want 5", n)
+	if n := e.core.DownloadCount() - before; n != 6 {
+		t.Fatalf("%d file.downloaded, want 6", n)
 	}
 	bd := e.events("documents.bulk_downloaded")
-	if len(bd) != 1 || bd[0].Summary != "Downloaded 5 files as one zip" || bd[0].RecordType != "matter" {
+	if len(bd) != 1 || bd[0].Summary != "Downloaded 6 files as one zip" || bd[0].RecordType != "matter" {
 		t.Fatalf("events %+v", bd)
 	}
-	// The attorney sees the attorney-only file too.
+	// The attorney sees the same files, the firm-only one included.
 	if got := names(zipEntries(t, e.zip(e.tok(e.attorney), map[string]any{}).Body)); !strings.Contains(got, "Unfiled/Strategy.docx") {
 		t.Fatalf("attorney zip %s", got)
 	}
