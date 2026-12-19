@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/CharitonMedia/togavsu-documents/internal/modkit"
 	"github.com/CharitonMedia/togavsu/pkg/modulekit"
@@ -139,6 +140,12 @@ func (s *Server) arrange(r *http.Request, page string, pd pageData) (*screen, er
 	} else {
 		sc.Bar, sc.Hidden, sc.Editing = lv.Bar(), lv.HiddenPanels(""), lv.Editing
 	}
+	pd.Shown = map[string]bool{}
+	for _, p := range lv.Arrangement.Panels {
+		if !p.Hidden {
+			pd.Shown[p.ID] = true
+		}
+	}
 	for _, side := range []bool{false, true} {
 		for _, p := range lv.Column("", side) {
 			var buf bytes.Buffer
@@ -176,6 +183,11 @@ func (s *Server) layoutForms() http.Handler {
 			}
 		}
 		r.PostForm.Set(modulekit.ContextParam, v.Token)
+		// The verified token is put only on a Documents screen's address: a form whose
+		// return address is not one goes back to the Templates screen.
+		if back, err := url.Parse(r.PostForm.Get("back")); err != nil || !documentsScreen(back) {
+			r.PostForm.Set("back", layoutHome)
+		}
 		if back, err := url.Parse(r.PostForm.Get("back")); err == nil && back.Path != "" {
 			q := back.Query()
 			q.Set(modulekit.ContextParam, v.Token)
@@ -187,6 +199,15 @@ func (s *Server) layoutForms() http.Handler {
 		}
 		kit.ServeHTTP(w, r)
 	})
+}
+
+// layoutHome is where a layout form goes back to when its return address is not a
+// Documents screen.
+const layoutHome = Prefix + "/templates"
+
+// documentsScreen reports whether u is a path on this module's screens, with no host.
+func documentsScreen(u *url.URL) bool {
+	return u.Scheme == "" && u.Host == "" && u.User == nil && strings.HasPrefix(u.Path, Prefix+"/") && !strings.Contains(u.Path, "/../") && !strings.HasPrefix(u.Path, Prefix+"/api/")
 }
 
 // errMixedTokens refuses a layout form that carries two different context tokens: the

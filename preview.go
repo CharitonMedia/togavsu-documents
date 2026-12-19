@@ -53,7 +53,7 @@ func (s *Server) testPage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "test", "Test with matter: "+t.Name, &m, map[string]any{"T": t, "A": a, "In": in, "Questions": qh,
+	s.arrangedPage(w, r, v, "test", "Test with matter: "+t.Name, &m, map[string]any{"T": t, "A": a, "In": in, "Questions": qh,
 		"Repeating": repeating})
 }
 

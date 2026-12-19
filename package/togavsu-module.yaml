@@ -203,6 +203,26 @@ layout_pages:
         title: Find a matter
       - id: matters
         title: Matters
+  - id: assemble
+    title: Assemble
+    panels:
+      - id: summary
+        title: Templates
+      - id: options
+        title: Values to use
+      - id: generate
+        title: Fill in and generate
+  - id: test
+    title: Test with matter
+    panels:
+      - id: about
+        title: About the preview
+      - id: options
+        title: Values to use
+      - id: preview
+        title: Fill in and preview
+      - id: links
+        title: Go to
 help:
   heading: Documents and templates
   pages:
@@ -310,7 +330,7 @@ help:
         - saveAttorney saves every profile field; a field left out is saved empty.
         - releaseFile works only on a trashed file the module holds, and needs `confirm_name` for a template or component body. Releasing a template or component takes it out of the library, and the files generated from it and their run history stay. Releasing a generated file or PDF takes it off its run. After release, the core can purge the trashed file.
 
-        Screen layouts: each person's arrangement of the documents screens. Anyone who can open a screen can arrange it, staff included. `page` is one of templates, template, package, component, drafts, matter, pick, file, quick, search, or test-pick (the Test with matter picker).
+        Screen layouts: each person's arrangement of the documents screens. Anyone who can open a screen can arrange it, staff included. `page` is one of templates, template, package, component, drafts, matter, pick, file, quick, search, test-pick (the Test with matter picker), assemble (the form after a template or package is picked), or test (the Test with matter form after a matter is picked).
 
         - getLayout (GET `layouts/{page}`) reads the arrangement: panels in order, saved setups and Reset choices.
         - changeLayoutPanel (POST `layouts/{page}/panels/{panel}/{op}`) hides, shows or moves one panel. `op` is hide, show, up, down, side or main. The body can name `past`, the shown panel to move past.

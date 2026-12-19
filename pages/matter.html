@@ -26,32 +26,55 @@
 {{define "pick.packages"}}{{$c := .Context}}{{$m := .Matter}}
 {{range .Data.Packages}}<p><a href="{{link $c "/matter/new" "matter_id" $m.ID "package_id" .ID}}">{{.Name}}</a> ({{len .TemplateIDs}} templates)</p>{{else}}<p>No active packages fit this matter.</p>{{end}}{{end}}
 
-{{define "assemble"}}{{template "head" .}}
-{{$c := .Context}}{{$m := .Matter}}{{$a := .Data.A}}{{$in := .Data.In}}
-{{if .Data.Repeating}}<script src="{{prefix}}/static/forms.js" defer></script>{{end}}
+{{define "assemble.summary"}}{{$a := .Data.A}}
 {{if $a.Note}}<p class="note">{{$a.Note}}</p>{{end}}
 <p>Templates: {{range $i, $t := $a.Templates}}{{if $i}}, {{end}}{{$t.Name}}{{end}}</p>
-{{if $a.Refused}}<ul class="problems">{{range $a.Refused}}<li>{{.TemplateName}}: {{.Reason}}</li>{{end}}</ul>{{end}}
+{{if $a.Refused}}<ul class="problems">{{range $a.Refused}}<li>{{.TemplateName}}: {{.Reason}}</li>{{end}}</ul>{{end}}{{end}}
+
+{{define "assemble.options"}}{{$c := .Context}}{{$m := .Matter}}{{$a := .Data.A}}{{$in := .Data.In}}
 <form method="get" action="{{prefix}}/matter/new">
 {{template "ctx" $c}}<input type="hidden" name="matter_id" value="{{$m.ID}}">
 {{with $in.TemplateID}}<input type="hidden" name="template_id" value="{{.}}">{{end}}{{with $in.PackageID}}<input type="hidden" name="package_id" value="{{.}}">{{end}}
-{{if $a.NeedsClientChoice}}<label>Client who fills the client tokens <select name="client_contact_id">{{range $a.Clients}}<option value="{{.ContactID}}"{{if eq .ContactID $a.ClientContactID}} selected{{end}}>{{.Name}}{{if .Primary}} (primary){{end}}</option>{{end}}</select></label>{{end}}
-<label>Served party <select name="served_party_id"><option value="">None</option>{{range $a.Parties}}<option value="{{.ID}}"{{if eq .ID $in.ServedPartyID}} selected{{end}}>{{.Name}} ({{.Role}})</option>{{end}}</select></label>
-<label>Filing date <input type="date" name="filing_date" value="{{$in.FilingDate}}"></label>
+{{template "value_choices" .Data}}
 <button>Refresh values</button>
-</form>
+</form>{{end}}
+
+{{define "assemble.generate"}}{{$c := .Context}}{{$m := .Matter}}{{$a := .Data.A}}{{$in := .Data.In}}
+{{if .Data.Repeating}}<script src="{{prefix}}/static/forms.js" defer></script>{{end}}
 <form method="post" action="{{prefix}}/api/matters/{{$m.ID}}/generate">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/matter?matter_id={{$m.ID}}">
 {{with $in.TemplateID}}<input type="hidden" name="template_id" value="{{.}}">{{end}}{{with $in.PackageID}}<input type="hidden" name="package_id" value="{{.}}">{{end}}
+{{template "chosen_values" .Data}}
+{{template "token_rows" .Data}}
+{{with .Data.Questions}}<h3>Questions</h3>{{.}}{{end}}
+<p><small>Typed values and answers go into the drafts only. They are never stored by this module.</small></p>
+{{if .Hides "summary" "options"}}{{template "submit_summary" .Data}}{{end}}
+<button>Generate</button>
+</form>{{end}}
+
+{{define "value_choices"}}{{$a := .A}}{{$in := .In}}
+{{if $a.NeedsClientChoice}}<label>Client who fills the client tokens <select name="client_contact_id">{{range $a.Clients}}<option value="{{.ContactID}}"{{if eq .ContactID $a.ClientContactID}} selected{{end}}>{{.Name}}{{if .Primary}} (primary){{end}}</option>{{end}}</select></label>{{end}}
+<label>Served party <select name="served_party_id"><option value="">None</option>{{range $a.Parties}}<option value="{{.ID}}"{{if eq .ID $in.ServedPartyID}} selected{{end}}>{{.Name}} ({{.Role}})</option>{{end}}</select></label>
+<label>Filing date <input type="date" name="filing_date" value="{{$in.FilingDate}}"></label>{{end}}
+
+{{define "chosen_values"}}{{$a := .A}}{{$in := .In}}
 <input type="hidden" name="client_contact_id" value="{{$a.ClientContactID}}">
 <input type="hidden" name="served_party_id" value="{{$in.ServedPartyID}}">
-<input type="hidden" name="filing_date" value="{{$in.FilingDate}}">
-{{template "token_rows" .Data}}
-{{with .Data.Questions}}<h2>Questions</h2>{{.}}{{end}}
-<p><small>Typed values and answers go into the drafts only. They are never stored by this module.</small></p>
-<button>Generate</button>
-</form>
-{{template "foot" .}}{{end}}
+<input type="hidden" name="filing_date" value="{{$in.FilingDate}}">{{end}}
+
+{{/* submit_summary lists what a form is about to send when the panels that show or
+set those values are hidden, so nothing it submits is out of view. */}}
+{{define "submit_summary"}}{{$a := .A}}{{$in := .In}}<div class="submit-summary" data-summary="submit">
+<p><strong>This uses:</strong></p>
+<ul>
+<li>Templates: {{range $i, $t := $a.Templates}}{{if $i}}, {{end}}{{$t.Name}}{{end}}</li>
+{{if $a.Refused}}<li>Left out: {{range $i, $r := $a.Refused}}{{if $i}}, {{end}}{{$r.TemplateName}} ({{$r.Reason}}){{end}}</li>{{end}}
+{{if $a.NeedsClientChoice}}<li>Client: {{range $a.Clients}}{{if eq .ContactID $a.ClientContactID}}{{.Name}}{{end}}{{end}}</li>{{end}}
+<li>Served party: {{$party := "None"}}{{range $a.Parties}}{{if eq .ID $in.ServedPartyID}}{{$party = .Name}}{{end}}{{end}}{{$party}}</li>
+<li>Filing date: {{with $in.FilingDate}}{{.}}{{else}}None{{end}}</li>
+</ul>
+<p class="note">To change these, click Customize and show the Values to use panel.</p>
+</div>{{end}}
 
 {{define "token_rows"}}{{$a := .A}}{{$in := .In}}<table><thead><tr><th>Token</th><th>Value</th><th>Source</th></tr></thead><tbody>
 {{range $a.Tokens}}<tr><td><code>{{.Name}}</code></td>

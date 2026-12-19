@@ -384,4 +384,22 @@ type pageData struct {
 	Message string
 	// Screen is the arranged panels of a layout page (layouts.go); nil on other pages.
 	Screen *screen
+	// Shown holds the panels the viewer's layout shows, set while a layout page's
+	// panels are drawn; nil on other pages.
+	Shown map[string]bool
+}
+
+// Hides reports whether the viewer's layout hides any of panels on this layout page. A
+// form panel uses it to keep what it is about to submit in view: when the panel that
+// sets those values is hidden, the form lists them next to its button.
+func (p pageData) Hides(panels ...string) bool {
+	if p.Shown == nil {
+		return false
+	}
+	for _, id := range panels {
+		if !p.Shown[id] {
+			return true
+		}
+	}
+	return false
 }

@@ -1,8 +1,12 @@
 package documents
 
 import (
+	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,7 +15,7 @@ import (
 // Every panel a layout page declares has a body template, and the manifest declares
 // the screens the module arranges.
 func TestLayoutPagesHaveTemplates(t *testing.T) {
-	want := []string{"templates", "template", "package", "component", "drafts", "matter", "pick", "file", "quick", "search", "test-pick"}
+	want := []string{"templates", "template", "package", "component", "drafts", "matter", "pick", "file", "quick", "search", "test-pick", "assemble", "test"}
 	if len(layoutPages) != len(want) {
 		t.Fatalf("layout pages: %d, want %d", len(layoutPages), len(want))
 	}
@@ -88,7 +92,7 @@ func renderScreen(t *testing.T, s *Server, r *http.Request, tok string) string {
 	w := httptest.NewRecorder()
 	s.arrangedPage(w, r, viewer{UserID: "user-staff", Roles: []string{"staff"}, Token: tok}, "matter", "Documents", &coreMatter{ID: "matter-1"}, map[string]any{})
 	if w.Code != http.StatusOK {
-		t.Fatalf("screen: %d %s", w.Code, redact(w.Body.String()))
+		t.Fatalf("screen: status %d", w.Code)
 	}
 	return w.Body.String()
 }
@@ -128,5 +132,85 @@ func TestLayoutSideOnlyScreen(t *testing.T) {
 	}
 	if !strings.Contains(body, `<html lang="en" data-mode="device">`) {
 		t.Fatal("the arranged page doesn't set the core's color mode")
+	}
+}
+
+// newPageLayoutCore is a fake core that answers the layout of page, in its declared order.
+func newPageLayoutCore(t *testing.T, page string) (*layoutCore, *Server) {
+	t.Helper()
+	fc, s := newLayoutCore(t)
+	fc.page, fc.order = page, nil
+	for _, p := range layoutPages[page].Panels {
+		fc.order = append(fc.order, p.ID)
+	}
+	return fc, s
+}
+
+var drawnPanel = regexp.MustCompile(`data-panel="([a-z-]+)"`)
+
+func drawnPanels(body string) []string {
+	var out []string
+	for _, m := range drawnPanel.FindAllStringSubmatch(body, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// The Assemble and Test with matter forms are arranged screens. When the person hides
+// Values to use (or the panel that lists the templates), the form still sends the
+// chosen served party and filing date, so it lists them, with the templates, right by
+// its button; with every panel shown there is no extra list.
+func TestAssembleAndTestKeepSubmittedValuesInView(t *testing.T) {
+	data := map[string]any{
+		"A": &Assembly{Templates: []Template{{ID: "tpl-1", Name: "Engagement letter"}},
+			Parties: []partyView{{ID: "party-1", Name: "Pat Sample", Role: "opposing"}}},
+		"In": generateInput{TemplateID: "tpl-1", ServedPartyID: "party-1", FilingDate: "2026-12-01"},
+		"T":  Template{ID: "tpl-1", Name: "Engagement letter"}, "Questions": template.HTML(""), "Repeating": false,
+	}
+	for page, button := range map[string]string{"assemble": "<button>Generate</button>", "test": "<button>Make preview</button>"} {
+		t.Run(page, func(t *testing.T) {
+			fc, s := newPageLayoutCore(t, page)
+			draw := func() string {
+				t.Helper()
+				r := httptest.NewRequest(http.MethodGet, "/matter/new?matter_id=matter-1&template_id=tpl-1&context="+fc.viewer, nil)
+				w := httptest.NewRecorder()
+				s.arrangedPage(w, r, viewer{UserID: "user-staff", Roles: []string{"staff"}, Token: fc.viewer}, page, "Assemble", &coreMatter{ID: "matter-1"}, data)
+				if w.Code != http.StatusOK {
+					t.Fatalf("screen: status %d", w.Code)
+				}
+				return w.Body.String()
+			}
+			body := draw()
+			if got := drawnPanels(body); !slices.Equal(got, fc.order) || !strings.Contains(body, `id="page-setups"`) || strings.Contains(body, `data-summary="submit"`) {
+				t.Fatalf("standard: panels %v, want %v, summary %v", got, fc.order, strings.Contains(body, `data-summary="submit"`))
+			}
+			fc.hidden["options"] = true
+			body = draw()
+			sum, btn := strings.Index(body, `data-summary="submit"`), strings.Index(body, button)
+			if got := drawnPanels(body); slices.Contains(got, "options") || sum < 0 || btn < sum {
+				t.Fatalf("Values to use hidden: panels %v, summary at %d, button at %d", got, sum, btn)
+			}
+			for _, want := range []string{"Templates: Engagement letter", "Served party: Pat Sample", "Filing date: 2026-12-01", `name="served_party_id" value="party-1"`} {
+				if !strings.Contains(body[strings.LastIndex(body[:btn], "<form"):btn], want) {
+					t.Fatalf("Values to use hidden: the form doesn't show %q by its button", want)
+				}
+			}
+		})
+	}
+}
+
+// On an arranged screen that follows the device's dark mode, the core's light .notice
+// and .customize-hint backgrounds are replaced with dark ones, so the module's light
+// text stays readable.
+func TestDarkModeCoreNoticeClasses(t *testing.T) {
+	css, err := os.ReadFile("pages/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dark := string(css)[strings.LastIndex(string(css), "@media (prefers-color-scheme: dark)"):]
+	for _, want := range []string{":root[data-mode=device] .notice { background: #1d3a25;", ":root[data-mode=device] .customize-hint { background: #3a3220;"} {
+		if !strings.Contains(dark, want) {
+			t.Fatalf("no dark rule %q", want)
+		}
 	}
 }

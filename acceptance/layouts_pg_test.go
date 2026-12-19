@@ -35,7 +35,7 @@ func TestScreenLayouts(t *testing.T) {
 	staff := k.ctx(coretest.Staff, k.Open)
 
 	list := k.Staff.Must(http.StatusOK, "GET", "/api/v1/layout-pages", nil)
-	for _, page := range []string{"templates", "template", "package", "component", "drafts", "matter", "pick", "file", "quick", "search", "test-pick"} {
+	for _, page := range []string{"templates", "template", "package", "component", "drafts", "matter", "pick", "file", "quick", "search", "test-pick", "assemble", "test"} {
 		if !strings.Contains(list.Body, `"`+modulekit.LayoutPageID(documents.ID, page)+`"`) {
 			t.Fatalf("layout-pages doesn't list %s: %s", page, list.Body)
 		}
@@ -61,7 +61,7 @@ func TestScreenLayouts(t *testing.T) {
 	move := url.Values{"context": {staff}, "page": {"matter"}, "back": {back}, "panel": {"files"}, "op": {modulekit.PanelUp}, "past": {"runs"}, "edit": {"1"}}
 	res := k.doTok(staff, "POST", "/layout/panel", move)
 	if res.Code != http.StatusSeeOther || !strings.Contains(res.Loc, "context="+url.QueryEscape(staff)) || !strings.Contains(res.Loc, "edit=1") {
-		t.Fatalf("move: %d %q", res.Code, redact(res.Loc))
+		t.Fatalf("move: status %d, back path %q", res.Code, pathOnly(res.Loc))
 	}
 	r = k.want(k.doTok(staff, "GET", screen, nil), http.StatusOK)
 	if got := panels(r.Body); !slices.Equal(got, []string{"actions", "files", "runs"}) {
@@ -152,7 +152,40 @@ func TestScreenLayouts(t *testing.T) {
 	}
 }
 
-// redact hides context tokens and csrf values in a test failure's message.
-func redact(s string) string { return secretParam.ReplaceAllString(s, "$1=REDACTED") }
+// The forms after a pick are arranged too: Assemble (after a template or package) and
+// Test with matter (after a matter) draw their panels in order with the setup bar, and
+// with Values to use hidden, the form lists the values it will send by its button.
+func TestAssembleAndTestScreenLayouts(t *testing.T) {
+	k := installed(t)
+	k.needsGeneration()
+	w := k.world()
+	tm := k.template(coretest.Attorney, "Layout letter", docx(para("Client: {{client_full_name}}")), nil)
+	staff := k.ctx(coretest.Staff, w.Matter)
+	for _, c := range []struct {
+		page, screen, values string
+		order                []string
+	}{
+		{"assemble", "/matter/new?matter_id=" + url.QueryEscape(w.Matter) + "&template_id=" + url.QueryEscape(tm.ID), "options", []string{"summary", "options", "generate"}},
+		{"test", "/templates/" + tm.ID + "/test?matter_id=" + url.QueryEscape(w.Matter), "options", []string{"about", "options", "preview", "links"}},
+	} {
+		r := k.doTok(staff, "GET", c.screen, nil)
+		if got := panels(r.Body); r.Code != http.StatusOK || !slices.Equal(got, c.order) || !strings.Contains(r.Body, `id="page-setups"`) || strings.Contains(r.Body, `data-summary="submit"`) {
+			t.Fatalf("%s standard: status %d, panels %v, setup bar %v", c.page, r.Code, got, strings.Contains(r.Body, `id="page-setups"`))
+		}
+		k.want(k.doTok(staff, "POST", "/api/layouts/"+c.page+"/panels/"+c.values+"/hide", map[string]any{}), http.StatusOK)
+		r = k.doTok(staff, "GET", c.screen, nil)
+		got := panels(r.Body)
+		if r.Code != http.StatusOK || slices.Contains(got, c.values) || !strings.Contains(r.Body, `data-summary="submit"`) || !strings.Contains(r.Body, "Templates: Layout letter") {
+			t.Fatalf("%s with Values to use hidden: status %d, panels %v, summary %v", c.page, r.Code, got, strings.Contains(r.Body, `data-summary="submit"`))
+		}
+		k.want(k.doTok(staff, "POST", "/api/layouts/"+c.page+"/reset", map[string]any{"setup_id": string(modulekit.LayoutStandard)}), http.StatusOK)
+	}
+}
 
-var secretParam = regexp.MustCompile(`(context|csrf)(=|%3D)[^&"\s]*`)
+// pathOnly is an address without its query, for a test failure's message.
+func pathOnly(s string) string {
+	if u, err := url.Parse(s); err == nil {
+		return u.Path
+	}
+	return ""
+}

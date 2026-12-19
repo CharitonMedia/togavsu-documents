@@ -279,7 +279,7 @@ func (s *Server) assemblePage(w http.ResponseWriter, r *http.Request, v viewer) 
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "assemble", "Assemble", &m, map[string]any{"A": a, "In": in, "Questions": qh, "Repeating": repeating})
+	s.arrangedPage(w, r, v, "assemble", "Assemble", &m, map[string]any{"A": a, "In": in, "Questions": qh, "Repeating": repeating})
 }
 
 func (s *Server) downloadPage(w http.ResponseWriter, r *http.Request, v viewer) {

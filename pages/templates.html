@@ -217,27 +217,28 @@
 {{define "test-pick.matters"}}{{$c := .Context}}{{$t := .Data.T}}
 {{range .Data.Matters}}<p><a href="{{link $c (print "/templates/" $t.ID "/test") "matter_id" .ID}}">{{.Number}} {{.Name}}</a></p>{{else}}<p>No matters found.</p>{{end}}{{end}}
 
-{{define "test"}}{{template "head" .}}
-{{$c := .Context}}{{$m := .Matter}}{{$a := .Data.A}}{{$in := .Data.In}}{{$t := .Data.T}}
-{{if .Data.Repeating}}<script src="{{prefix}}/static/forms.js" defer></script>{{end}}
+{{define "test.about"}}{{$a := .Data.A}}
 <p>The preview is a DOCX for you to look at. It isn't filed, and nothing you type is saved.</p>
-{{if $a.Refused}}<ul class="problems">{{range $a.Refused}}<li>{{.TemplateName}}: {{.Reason}}</li>{{end}}</ul>{{end}}
+{{if $a.Refused}}<ul class="problems">{{range $a.Refused}}<li>{{.TemplateName}}: {{.Reason}}</li>{{end}}</ul>{{end}}{{end}}
+
+{{define "test.options"}}{{$c := .Context}}{{$m := .Matter}}{{$t := .Data.T}}
 <form method="get" action="{{prefix}}/templates/{{$t.ID}}/test">
 {{template "ctx" $c}}<input type="hidden" name="matter_id" value="{{$m.ID}}">
-{{if $a.NeedsClientChoice}}<label>Client who fills the client tokens <select name="client_contact_id">{{range $a.Clients}}<option value="{{.ContactID}}"{{if eq .ContactID $a.ClientContactID}} selected{{end}}>{{.Name}}{{if .Primary}} (primary){{end}}</option>{{end}}</select></label>{{end}}
-<label>Served party <select name="served_party_id"><option value="">None</option>{{range $a.Parties}}<option value="{{.ID}}"{{if eq .ID $in.ServedPartyID}} selected{{end}}>{{.Name}} ({{.Role}})</option>{{end}}</select></label>
-<label>Filing date <input type="date" name="filing_date" value="{{$in.FilingDate}}"></label>
+{{template "value_choices" .Data}}
 <button>Refresh values</button>
-</form>
+</form>{{end}}
+
+{{define "test.preview"}}{{$c := .Context}}{{$m := .Matter}}{{$t := .Data.T}}
+{{if .Data.Repeating}}<script src="{{prefix}}/static/forms.js" defer></script>{{end}}
 <form method="post" action="{{prefix}}/api/templates/{{$t.ID}}/test">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/templates/{{$t.ID}}/test?matter_id={{$m.ID}}">
 <input type="hidden" name="matter_id" value="{{$m.ID}}">
-<input type="hidden" name="client_contact_id" value="{{$a.ClientContactID}}">
-<input type="hidden" name="served_party_id" value="{{$in.ServedPartyID}}">
-<input type="hidden" name="filing_date" value="{{$in.FilingDate}}">
+{{template "chosen_values" .Data}}
 {{template "token_rows" .Data}}
-{{with .Data.Questions}}<h2>Questions</h2>{{.}}{{end}}
+{{with .Data.Questions}}<h3>Questions</h3>{{.}}{{end}}
+{{if .Hides "about" "options"}}{{template "submit_summary" .Data}}{{end}}
 <button>Make preview</button>
-</form>
-<p><a href="{{link $c (print "/templates/" $t.ID "/test")}}">Pick another matter</a> <a href="{{link $c (print "/templates/" $t.ID)}}">Back to the template</a></p>
-{{template "foot" .}}{{end}}
+</form>{{end}}
+
+{{define "test.links"}}{{$c := .Context}}{{$t := .Data.T}}
+<p><a href="{{link $c (print "/templates/" $t.ID "/test")}}">Pick another matter</a> <a href="{{link $c (print "/templates/" $t.ID)}}">Back to the template</a></p>{{end}}

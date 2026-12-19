@@ -24,3 +24,17 @@ pre.diff .add { background: var(--add); }
 pre.diff .del { background: var(--del); }
 body.widget { padding: 8px; }
 body.widget ul { margin: 0; padding-left: 1rem; }
+/* Arranged screens (layout.html). A wide table in a panel, such as the questions
+   editor moved to the 300px side column, scrolls inside its panel. */
+.layout-screen .matter-main, .layout-screen .matter-side, .layout-screen section.panel { min-width: 0; max-width: 100%; }
+.layout-screen section.panel { overflow-x: auto; }
+.submit-summary { border-left: 4px solid var(--accent); padding: 4px 12px; margin: .6rem 0; }
+.submit-summary p, .submit-summary ul { margin: .3rem 0; }
+/* The core stylesheet gives .notice and .customize-hint light backgrounds. On an
+   arranged screen that follows the device's dark mode, they take dark backgrounds so
+   the module's light text stays readable, and the core's red takes a lighter shade. */
+@media (prefers-color-scheme: dark) {
+  :root[data-mode=device] { --danger: #f2a7a3; }
+  :root[data-mode=device] .notice { background: #1d3a25; border-left-color: #5fb36a; color: var(--fg); }
+  :root[data-mode=device] .customize-hint { background: #3a3220; border-left-color: var(--accent); color: var(--fg); }
+}

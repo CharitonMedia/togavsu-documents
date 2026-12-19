@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -29,7 +29,9 @@ func fakeToken(t *testing.T) string {
 // layoutCore is a fake core for the matter page's layout: it verifies one staff
 // viewer's context token, keeps that viewer's panel order, and records each layout call.
 type layoutCore struct {
-	mu      sync.Mutex
+	mu sync.Mutex
+	// page is the layout page the core answers for; "matter" when empty.
+	page    string
 	module  string
 	viewer  string
 	order   []string
@@ -68,7 +70,11 @@ func (f *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.keys = append(f.keys, r.Header.Get("Idempotency-Key"))
-	base := "/api/v1/modules/" + ID + "/layout-pages/matter"
+	page := f.page
+	if page == "" {
+		page = "matter"
+	}
+	base := "/api/v1/modules/" + ID + "/layout-pages/" + page
 	raw, _ := io.ReadAll(r.Body)
 	f.calls = append(f.calls, r.Method+" "+r.URL.Path)
 	f.bodies = append(f.bodies, string(raw))
@@ -108,7 +114,7 @@ func (f *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"acknowledged":true}`))
 		return
 	}
-	a := modulekit.LayoutArrangement{Page: modulekit.LayoutPageID(ID, "matter"), Title: "Matter documents", SetupLimit: 8, CanSave: true}
+	a := modulekit.LayoutArrangement{Page: modulekit.LayoutPageID(ID, page), Title: layoutPages[page].Title, SetupLimit: 8, CanSave: true}
 	for i, id := range f.order {
 		col := "main"
 		if f.side[id] {
@@ -283,14 +289,10 @@ func TestLayoutFormsKeepScreenState(t *testing.T) {
 	loc := w.Header().Get("Location")
 	if w.Code != http.StatusSeeOther || !strings.Contains(loc, "matter_id=matter-1") || !strings.Contains(loc, "context="+fc.viewer) ||
 		strings.Contains(loc, "Generated") || strings.Contains(loc, "stale") {
-		t.Fatalf("back: %d %s", w.Code, redact(loc))
+		t.Fatalf("back: status %d, path %q, keeps matter %v, fresh context %v", w.Code, strings.SplitN(loc, "?", 2)[0],
+			strings.Contains(loc, "matter_id=matter-1"), strings.Contains(loc, "context="+fc.viewer))
 	}
 }
-
-// redact hides context tokens and csrf values in a test failure's message.
-func redact(s string) string { return secretParam.ReplaceAllString(s, "$1=REDACTED") }
-
-var secretParam = regexp.MustCompile(`(context|csrf)=[^&"\s]*`)
 
 // A context check the core can't answer (it is down, or fails) is the module's "can't
 // reach the core", not a sign-in problem; only the core's refusal of the token is 401.
@@ -382,6 +384,24 @@ func TestLayoutFormsRefuseMixedTokens(t *testing.T) {
 		s.Handler().ServeHTTP(w, r)
 		if w.Code != http.StatusForbidden || len(fc.calls) != 0 {
 			t.Fatalf("mixed tokens: %d, core calls %v", w.Code, fc.calls)
+		}
+	}
+}
+
+// A layout form whose return address is not a Documents screen (another module's page,
+// another site, the module's API) goes back to the Templates screen, so the verified
+// token is put only on a Documents address.
+func TestLayoutFormsBackStaysOnDocuments(t *testing.T) {
+	for _, back := range []string{"/m/other-module/inbox", "https://example.test/m/documents/matter", "//example.test/x", "/m/documents/api/layouts/matter", "/m/documents/../other/x"} {
+		fc, s := newLayoutCore(t)
+		form := url.Values{"context": {fc.viewer}, "page": {"matter"}, "panel": {"actions"}, "op": {"hide"}, "back": {back}}
+		r := httptest.NewRequest(http.MethodPost, "/layout/panel", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		loc := w.Header().Get("Location")
+		if path := strings.SplitN(loc, "?", 2)[0]; w.Code != http.StatusSeeOther || path != layoutHome {
+			t.Fatalf("back %d: status %d, path %q, want %q", len(back), w.Code, path, layoutHome)
 		}
 	}
 }
