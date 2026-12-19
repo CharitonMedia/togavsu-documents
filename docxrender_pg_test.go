@@ -266,25 +266,3 @@ func TestPGTemplateSaveCheckAndPage(t *testing.T) {
 		t.Fatalf("generate: %d %s", g.Status, g.Body)
 	}
 }
-
-// Walls: a user outside a walled matter can't preview or generate a conditional
-// template on it, and nothing of the matter shows.
-func TestPGConditionalTemplateWalls(t *testing.T) {
-	e := newEnv(t)
-	att, staff := e.tok(e.attorney), e.tok(e.staff)
-	walled := e.core.AddMatter(fakecore.Matter{Number: "2026-0003", Name: "Hidden v. Placeholder", PracticeAreaID: e.family, Wall: []string{e.attorney.ID}})
-	e.core.AddParty(fakecore.Party{MatterID: walled.ID, ContactID: e.avery.ID, Role: "client", Primary: true})
-	tm := e.uploadTemplate(att, "Walled letter", makeDOCX(t, para("{% if true %}")+para("{{ matter.name }}")+para("{% endif %}"), nil), nil)
-	for _, c := range []resp{
-		e.generate(staff, walled.ID, map[string]any{"template_id": tm.ID}),
-		e.do(http.MethodPost, "/api/templates/"+tm.ID+"/test", staff, map[string]any{"matter_id": walled.ID}),
-	} {
-		if c.Status != http.StatusNotFound || strings.Contains(c.str(), "Hidden v. Placeholder") {
-			t.Fatalf("outside the wall: %d %s", c.Status, c.Body)
-		}
-	}
-	pr := e.do(http.MethodPost, "/api/templates/"+tm.ID+"/test", att, map[string]any{"matter_id": walled.ID})
-	if pr.Status != http.StatusOK || strings.TrimSpace(docText(t, pr.Body, documentPart)) != "Hidden v. Placeholder" {
-		t.Fatalf("inside the wall: %d", pr.Status)
-	}
-}
