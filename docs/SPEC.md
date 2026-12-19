@@ -77,6 +77,10 @@ permissions:
   - scope: doc_tender:read
     required: false
     reason: Offer a category hint per template and show Doc Tender status on generated drafts.
+  - scope: layouts:read
+    reason: Show each person's arrangement of the documents screens.
+  - scope: layouts:write
+    reason: Save each person's changes to how the documents screens are arranged.
 widgets:
   - id: drafts
     title: Generated drafts
@@ -334,7 +338,7 @@ All criteria run on synthetic data: firm "Example Law LLC", attorney "Jordan Tes
 
 Install, update and uninstall follow PRD 9.3 and 9.9 with no module-specific steps.
 
-- **MOD-DOC-01** The signed package installs on a core with CC-1 to CC-6; the core creates `mod_documents` with every table and view in section 4 and lists all eleven scopes with their reasons. Declining a required scope cancels the install.
+- **MOD-DOC-01** The signed package installs on a core with CC-1 to CC-6; the core creates `mod_documents` with every table and view in section 4 and lists all thirteen scopes with their reasons. Declining a required scope cancels the install.
 - **MOD-DOC-02** Declining `editor:run` installs the module; the `docx_and_pdf` output choice shows "Needs the editor permission" and can't be picked. Declining `doc_tender:read` hides the category hint and the Doc Tender status line.
 
 ### 7.2 Template and component library
