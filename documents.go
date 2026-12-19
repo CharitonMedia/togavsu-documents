@@ -4,7 +4,7 @@
 //
 // The module runs in its own container. It reaches core records only through the core
 // API with its scoped token and the viewer's context token, so walls, roles and
-// attorney-only rules come from the core. It keeps its own rows in its own schema
+// firm-only (attorney_only) rules come from the core. It keeps its own rows in its own schema
 // (mod_documents) through its own database login, and never keeps file bytes: every
 // template body, component body and generated output is a core file.
 package documents

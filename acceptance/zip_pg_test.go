@@ -80,15 +80,22 @@ func TestMODDOC28to32Zip(t *testing.T) {
 	k.needs("CORE-21", "CORE-18")
 	z := k.zipWorld()
 
-	// 28: the whole matter as staff holds exactly the five visible current versions.
+	// 28: the whole matter as staff holds exactly the visible current versions. The
+	// module hides nothing the core shows: the firm-only (attorney_only) file is in the
+	// zip whenever the core lets staff read it, as a core with the staff access change
+	// does.
+	want, count := "Correspondence/Letter.docx|Correspondence/Reply.pdf|Pleadings/Answer.docx|Pleadings/Petition.docx|Unfiled/Notes.txt", 5
+	if k.Staff.Do("GET", "/api/v1/files/"+z.strategy, nil).Code == http.StatusOK {
+		want, count = want+"|Unfiled/Strategy.docx", 6
+	}
 	downloads := k.Count(`SELECT count(*) FROM core.events WHERE action = 'file.downloaded'`)
 	r := k.want(k.zip(coretest.Staff, z.matter, map[string]any{}), http.StatusOK)
-	if got := entryNames(r.Body); got != "Correspondence/Letter.docx|Correspondence/Reply.pdf|Pleadings/Answer.docx|Pleadings/Petition.docx|Unfiled/Notes.txt" {
+	if got := entryNames(r.Body); got != want {
 		t.Fatalf("entries %s", got)
 	}
 	parts := zipParts([]byte(r.Body))
 	b := k.lastBulk(coretest.Staff, z.matter)
-	if b.Status != "complete" || b.EntryCount != 5 || len(b.Items) != 5 {
+	if b.Status != "complete" || b.EntryCount != count || len(b.Items) != count {
 		t.Fatalf("manifest %+v", b)
 	}
 	for _, it := range b.Items {
@@ -96,7 +103,7 @@ func TestMODDOC28to32Zip(t *testing.T) {
 			t.Fatalf("manifest row %+v", it)
 		}
 	}
-	if n := k.Count(`SELECT count(*) FROM core.events WHERE action = 'file.downloaded'`) - downloads; n != 5 {
+	if n := k.Count(`SELECT count(*) FROM core.events WHERE action = 'file.downloaded'`) - downloads; n != count {
 		t.Fatalf("%d file.downloaded", n)
 	}
 	if n := k.Count(`SELECT count(*) FROM core.events WHERE action = 'documents.bulk_downloaded' AND matter_id = $1`, z.matter); n != 1 {

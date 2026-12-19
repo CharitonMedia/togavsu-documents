@@ -16,7 +16,7 @@ import (
 //
 // Values are plain data: text, true or false, whole numbers, decimals, none, lists and
 // objects. Dates are ISO text (YYYY-MM-DD) and lists are lists. A field the viewer
-// can't read under walls or attorney-only rules is left out of its object, never
+// can't read under walls or firm-only rules is left out of its object, never
 // blanked, so a template that uses it stops with the name instead of printing an empty
 // space. Everything is read through the core's API as the viewer, so the core's walls
 // and redaction decide what the module sees.
@@ -241,10 +241,8 @@ func (b valueBuilder) contact(c coreContact, addr *coreAddress) (map[string]any,
 	return out, nil
 }
 
-// identifier reads the attorney-only SSN or EIN. The core sends it only to a viewer
-// allowed to read it; to anyone else it sends nothing or {"redacted": true}, and the
-// field is left undefined so a template using it stops. A viewer who may read it and a
-// contact with none gives none.
+// identifier reads the contact's SSN or EIN when the core returns it. A redacted
+// identifier stays undefined so a template that needs it stops.
 func (b valueBuilder) identifier(raw json.RawMessage) (any, bool) {
 	var text string
 	if json.Unmarshal(raw, &text) == nil && text != "" {
@@ -262,8 +260,8 @@ func (b valueBuilder) identifier(raw json.RawMessage) (any, bool) {
 			return *shown.Value, true
 		}
 	}
-	// Empty: the core sends the same empty field for "none on file" and "not yours to
-	// read", so only a viewer the core's attorney-only rule lets read it gets none.
+	// Older cores use the same empty value for a missing identifier and one withheld
+	// from staff. Only attorneys and admins can safely interpret it as none.
 	if b.v.has("attorney", "admin") {
 		return nil, true
 	}
@@ -358,7 +356,7 @@ func textOf(v any) string {
 	return string(b)
 }
 
-// redacted reports whether a value is the core's attorney-only redaction marker.
+// redacted reports whether a value is the core's redaction marker.
 func redacted(v any) bool {
 	m, ok := v.(map[string]any)
 	if !ok {

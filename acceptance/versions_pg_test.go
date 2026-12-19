@@ -29,9 +29,9 @@ func TestMODDOC33VersionTools(t *testing.T) {
 		t.Fatalf("version page %d", pg.Code)
 	}
 	k.want(k.do(coretest.Staff, "POST", "/api/files/"+f+"/versions/2/note", "", map[string]string{"label": "lost"}), http.StatusUnprocessableEntity)
-	// A viewer without access to the file gets 404 on the write: a staff member off an
-	// attorney-only file.
-	secret := k.file(coretest.Attorney, k.Open, "Strategy.docx", []byte("strategy"), map[string]any{"attorney_only": true})
+	// A viewer without access to the file gets 404 on the write: a staff member off the
+	// wall of a walled matter.
+	secret := k.file(coretest.Attorney, k.Walled, "Strategy.docx", []byte("strategy"), nil)
 	if r := k.do(coretest.Staff, "POST", "/api/files/"+secret+"/versions/1/note", "", map[string]string{"note": "x"}); r.Code != http.StatusNotFound {
 		t.Fatalf("write without access: %d %s", r.Code, r.Body)
 	}

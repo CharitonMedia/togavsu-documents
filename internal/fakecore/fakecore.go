@@ -1,7 +1,7 @@
 // Package fakecore is an in-memory stand-in for the Togavsu core API, for the module's
 // tests. It serves the core operations the Documents module calls, with the core's
 // access rules that the module relies on (module token, context tokens, roles, matter
-// walls, attorney-only files, optional scopes), and keeps skeleton core rows in
+// walls, firm-only (attorney_only) files, optional scopes), and keeps skeleton core rows in
 // Postgres so the module's foreign keys and the purge refusal behave as on a real core.
 //
 // It includes the core operations from docs/modules/CORE-CHANGES.md that core main
@@ -110,8 +110,8 @@ type Contact struct {
 	AlsoKnownAs      []string      `json:"also_known_as"`
 	DateOfBirth      string        `json:"date_of_birth"`
 	CustomFields     []CustomValue `json:"custom_fields"`
-	// Identifier is the attorney-only SSN or EIN. As in the core, only an attorney or
-	// an admin reads it; anyone else gets null.
+	// Identifier is the SSN or EIN. As in the core, an attorney, staff member or admin
+	// reads it; anyone else gets null.
 	Identifier string `json:"-"`
 	// Hidden makes the contact a 404 for every viewer, as a contact the viewer can't
 	// reach under a wall is.
@@ -832,7 +832,7 @@ func (c *Core) route(q *req, method, path string) (int, any, []byte, error) {
 		b, _ := json.Marshal(k)
 		_ = json.Unmarshal(b, &doc)
 		doc["identifier"] = nil
-		if k.Identifier != "" && u.has("attorney", "admin") {
+		if k.Identifier != "" && u.has("attorney", "staff", "admin") {
 			doc["identifier"] = k.Identifier
 		}
 		return http.StatusOK, doc, nil, nil
@@ -1041,7 +1041,7 @@ func (c *Core) fileVisible(u *User, f *File) bool {
 	if !u.firm() {
 		return false
 	}
-	if f.AttorneyOnly && !u.has("admin", "attorney") {
+	if f.AttorneyOnly && !u.has("admin", "attorney", "staff") {
 		return false
 	}
 	if f.MatterID != nil {

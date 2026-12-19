@@ -12,7 +12,7 @@ import (
 // Test with matter (PRD 12.7): staff pick a matter and answers, and the module fills
 // the template into a preview DOCX that is returned to them and filed nowhere. Nothing
 // is uploaded, no run is recorded and no event is written (MOD-TPL-12). It reads the
-// matter as the viewer, so walls and attorney-only rules apply as they do on Generate.
+// matter as the viewer, so walls and firm-only rules apply as they do on Generate.
 
 // testPage is the Test with matter page: first a matter to pick, then the same inputs
 // as the assemble page, posting to the preview endpoint.
