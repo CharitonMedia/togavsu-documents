@@ -67,7 +67,7 @@ func (s *Server) templatesPage(w http.ResponseWriter, r *http.Request, v viewer)
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "templates", "Templates", nil, map[string]any{"Lib": lib, "Areas": areaList(areas), "Query": lq, "Selected": q.Get("template_id")})
+	s.arrangedPage(w, r, v, "templates", "Templates", nil, map[string]any{"Lib": lib, "Areas": areaList(areas), "Query": lq, "Selected": q.Get("template_id")})
 }
 
 func (s *Server) newTemplatePage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -120,7 +120,7 @@ func (s *Server) templatePage(w http.ResponseWriter, r *http.Request, v viewer) 
 		return
 	}
 	g := s.grants(ctx, v.Token)
-	s.page(w, r, v, "template", tv.Name, nil, map[string]any{"T": tv, "Check": rep, "Components": comps, "Areas": areaList(areas),
+	s.arrangedPage(w, r, v, "template", tv.Name, nil, map[string]any{"T": tv, "Check": rep, "Components": comps, "Areas": areaList(areas),
 		"Categories": s.categories(ctx, v, g),
 		"Questions":  editorData("/api/templates/"+tv.ID+"/questions", "/templates/"+tv.ID, rep.Questions, r)})
 }
@@ -137,7 +137,7 @@ func (s *Server) componentPage(w http.ResponseWriter, r *http.Request, v viewer)
 		return
 	}
 	sort.Slice(vs, func(i, j int) bool { return vs[i].Number > vs[j].Number })
-	s.page(w, r, v, "component", c.Name, nil, map[string]any{"C": c, "Versions": vs})
+	s.arrangedPage(w, r, v, "component", c.Name, nil, map[string]any{"C": c, "Versions": vs})
 }
 
 func (s *Server) packagePage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -169,7 +169,7 @@ func (s *Server) packagePage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "package", p.Name, nil, map[string]any{"P": p, "Members": members, "All": ts, "IDs": strings.Join(p.TemplateIDs, ","),
+	s.arrangedPage(w, r, v, "package", p.Name, nil, map[string]any{"P": p, "Members": members, "All": ts, "IDs": strings.Join(p.TemplateIDs, ","),
 		"Questions": editorData("/api/packages/"+p.ID+"/questions", "/packages/"+p.ID, qs, r)})
 }
 
@@ -197,7 +197,7 @@ func (s *Server) draftsPage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "drafts", "Drafts", m, map[string]any{"Drafts": list, "Status": st})
+	s.arrangedPage(w, r, v, "drafts", "Drafts", m, map[string]any{"Drafts": list, "Status": st})
 }
 
 func (s *Server) widgetPage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -247,7 +247,7 @@ func (s *Server) matterPage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "matter", "Documents", &m, map[string]any{"Pickers": p, "Runs": runs, "Files": files})
+	s.arrangedPage(w, r, v, "matter", "Documents", &m, map[string]any{"Pickers": p, "Runs": runs, "Files": files})
 }
 
 func (s *Server) assemblePage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -266,7 +266,7 @@ func (s *Server) assemblePage(w http.ResponseWriter, r *http.Request, v viewer) 
 			s.fail(w, r, err)
 			return
 		}
-		s.page(w, r, v, "pick", "New from template", &m, p)
+		s.arrangedPage(w, r, v, "pick", "New from template", &m, p)
 		return
 	}
 	a, _, _, err := s.assembly(ctx, v, m.ID, in, true)
@@ -348,7 +348,7 @@ func (s *Server) fileVersionsPage(w http.ResponseWriter, r *http.Request, v view
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "file", fv.Name, &m, fv)
+	s.arrangedPage(w, r, v, "file", fv.Name, &m, fv)
 }
 
 func (s *Server) comparePage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -379,7 +379,7 @@ func (s *Server) quickPage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "quick", "New from template", nil, map[string]any{"Matters": page.Data, "Q": r.URL.Query().Get("q")})
+	s.arrangedPage(w, r, v, "quick", "New from template", nil, map[string]any{"Matters": page.Data, "Q": r.URL.Query().Get("q")})
 }
 
 func (s *Server) searchPage(w http.ResponseWriter, r *http.Request, v viewer) {
@@ -388,7 +388,7 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.page(w, r, v, "search", "Templates", nil, map[string]any{"Templates": ts, "Q": r.URL.Query().Get("q")})
+	s.arrangedPage(w, r, v, "search", "Templates", nil, map[string]any{"Templates": ts, "Q": r.URL.Query().Get("q")})
 }
 
 func (s *Server) attorneysPage(w http.ResponseWriter, r *http.Request, v viewer) {

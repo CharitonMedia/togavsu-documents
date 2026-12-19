@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/CharitonMedia/togavsu-documents/internal/modkit"
+	"github.com/CharitonMedia/togavsu/pkg/modulekit"
 	"github.com/CharitonMedia/togavsu/pkg/modulekit/forms"
 )
 
@@ -310,6 +311,7 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{
 		return Prefix + p + "?" + q.Encode()
 	},
 	"prefix":    func() string { return Prefix },
+	"corecss":   func() string { return modulekit.CoreStylesheet },
 	"list":      func(v ...string) []string { return v },
 	"runs":      func(ctx string, rs []Run) map[string]any { return map[string]any{"Context": ctx, "Runs": rs} },
 	"date":      func(unix int64) string { return time.Unix(unix, 0).UTC().Format("Jan 2, 2006 15:04 UTC") },
@@ -372,4 +374,6 @@ type pageData struct {
 	Grants  grants
 	Data    any
 	Message string
+	// Screen is the arranged panels of a layout page (layouts.go); nil on other pages.
+	Screen *screen
 }

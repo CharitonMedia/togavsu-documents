@@ -2,7 +2,7 @@
 # saves each result as a draft file on that matter.
 id: documents
 name: Documents and templates
-version: "1.1.0"
+version: "1.1.1"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-documents
 license: Same as Togavsu
@@ -99,6 +99,99 @@ search_scopes:
   - id: templates
     title: Templates
     path: /search
+# Screens each person arranges (PRD 8.6): panels in the order each screen draws them
+# before anyone changes it. layouts.go draws them in the viewer's order.
+layout_pages:
+  - id: templates
+    title: Templates
+    panels:
+      - id: search
+        title: Search
+      - id: actions
+        title: Actions
+      - id: templates
+        title: Templates
+      - id: packages
+        title: Packages
+      - id: components
+        title: Components
+  - id: template
+    title: Template
+    panels:
+      - id: summary
+        title: Template
+      - id: check
+        title: Check template
+      - id: questions
+        title: Questions
+      - id: details
+        title: Details
+      - id: versions
+        title: Versions
+  - id: package
+    title: Package
+    panels:
+      - id: summary
+        title: Package
+      - id: details
+        title: Details
+      - id: questions
+        title: Questions
+      - id: templates
+        title: Templates
+  - id: component
+    title: Component
+    panels:
+      - id: details
+        title: Details
+      - id: versions
+        title: Versions
+  - id: drafts
+    title: Generated drafts
+    panels:
+      - id: status
+        title: Show
+      - id: list
+        title: Drafts
+  - id: matter
+    title: Templates and downloads
+    panels:
+      - id: actions
+        title: Actions
+      - id: runs
+        title: Recent runs
+      - id: files
+        title: Files
+  - id: pick
+    title: New from template
+    panels:
+      - id: templates
+        title: Templates
+      - id: packages
+        title: Packages
+  - id: file
+    title: Version tools
+    panels:
+      - id: actions
+        title: Actions
+      - id: compare
+        title: Compare versions
+      - id: versions
+        title: Versions
+  - id: quick
+    title: Document from template
+    panels:
+      - id: find
+        title: Find a matter
+      - id: matters
+        title: Matters
+  - id: search
+    title: Template search
+    panels:
+      - id: find
+        title: Search
+      - id: results
+        title: Templates
 help:
   heading: Documents and templates
   pages:
@@ -115,6 +208,7 @@ help:
         - **Edit body** opens the template in the editor. Each body save adds a version; the template page lists them newest first.
         - **Archive** takes a template, package, or component out of every picker; its file and history stay.
         - **Attorney profiles** and **Release**, both admin-only, are linked from the Templates tab.
+        - **Customize** at the top of each screen moves, hides, and shows its panels. Each person arranges screens the way they work; only you see your arrangement, and **Save as** keeps it under a name.
 
         Most of these actions are also JSON endpoints under `/m/documents/api/`, described at `/m/documents/api/openapi.json`; editing a body happens in the editor. See **Agent endpoints**.
     - id: tokens

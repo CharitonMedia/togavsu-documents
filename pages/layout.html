@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
+{{if .Screen}}<link rel="stylesheet" href="{{corecss}}">{{end}}
 <link rel="stylesheet" href="{{prefix}}/static/style.css">
 <script src="{{prefix}}/static/app.js" defer></script>
 </head>
@@ -17,6 +18,27 @@
 {{define "foot"}}</main>
 </body>
 </html>
+{{end}}
+
+{{define "screen"}}{{template "head" .}}
+{{with .Screen}}<div class="layout-screen" data-layout-page="{{.Page}}">
+{{.Bar}}
+<div class="matter-grid{{if not .Side}} one{{end}}">
+<div class="matter-main">
+{{range .Main}}{{template "screen_panel" .}}{{else}}<p class="note">Every panel on this page is hidden.{{if $.Screen.Arranged}} Click Customize to show one.{{end}}</p>{{end}}
+</div>
+{{if .Side}}<aside class="matter-side" aria-label="Side panels">
+{{range .Side}}{{template "screen_panel" .}}{{end}}
+</aside>{{end}}
+</div>
+{{.Hidden}}
+</div>{{end}}
+{{template "foot" .}}{{end}}
+
+{{define "screen_panel"}}<section class="card panel" id="panel-{{.ID}}" data-panel="{{.ID}}">
+<div class="panel-head"><h2>{{.Title}}</h2>{{.Buttons}}</div>
+{{.Body}}
+</section>
 {{end}}
 
 {{define "ctx"}}<input type="hidden" name="context" value="{{.}}">{{end}}

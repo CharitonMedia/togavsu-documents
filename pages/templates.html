@@ -1,5 +1,4 @@
-{{define "templates"}}{{template "head" .}}
-{{$c := .Context}}{{$d := .Data}}
+{{define "templates.search"}}{{$c := .Context}}{{$d := .Data}}
 <form method="get" action="{{prefix}}/templates" class="filters">
 {{template "ctx" $c}}
 <input type="search" name="q" value="{{$d.Query.Q}}" placeholder="Search name, topics, description, area" aria-label="Search">
@@ -7,17 +6,19 @@
 <select name="doc_class" aria-label="Document class"><option value="">Any class</option>{{range $k := list "pleading" "letter" "estate" "other"}}<option value="{{$k}}"{{if eq $k $d.Query.DocClass}} selected{{end}}>{{$k}}</option>{{end}}</select>
 <select name="status" aria-label="Status"><option value="">Active</option><option value="archived"{{if eq $d.Query.Status "archived"}} selected{{end}}>Archived</option><option value="any"{{if eq $d.Query.Status "any"}} selected{{end}}>All</option></select>
 <button>Search</button>
-</form>
-<p class="actions"><a href="{{link $c "/templates/new"}}">New template</a> <a href="{{link $c "/templates/new" "mode" "blank"}}">New blank template</a>
-{{if .Viewer.IsAdmin}} <a href="{{link $c "/attorneys"}}">Attorney profiles</a> <a href="{{link $c "/release"}}">Release trashed files</a>{{end}}</p>
+</form>{{end}}
 
-<h2>Templates</h2>
+{{define "templates.actions"}}{{$c := .Context}}
+<p class="actions"><a href="{{link $c "/templates/new"}}">New template</a> <a href="{{link $c "/templates/new" "mode" "blank"}}">New blank template</a>
+{{if .Viewer.IsAdmin}} <a href="{{link $c "/attorneys"}}">Attorney profiles</a> <a href="{{link $c "/release"}}">Release trashed files</a>{{end}}</p>{{end}}
+
+{{define "templates.templates"}}{{$c := .Context}}{{$d := .Data}}
 {{if not $d.Lib.Templates}}<p>No templates match.</p>{{else}}
 <table><thead><tr><th>Name</th><th>Class</th><th>Topics</th><th>Output</th><th>Status</th></tr></thead><tbody>
 {{range $d.Lib.Templates}}<tr{{if eq .ID $d.Selected}} class="selected"{{end}}><td><a href="{{link $c (print "/templates/" .ID)}}">{{.Name}}</a>{{if .AttorneyOnly}} <span class="tag">Attorney only</span>{{end}}<br><small>{{.Description}}</small></td><td>{{.DocClass}}</td><td>{{join .Topics ", "}}</td><td>{{if eq .Output "docx_and_pdf"}}DOCX and PDF{{else}}DOCX{{end}}</td><td>{{.Status}}</td></tr>
-{{end}}</tbody></table>{{end}}
+{{end}}</tbody></table>{{end}}{{end}}
 
-<h2>Packages</h2>
+{{define "templates.packages"}}{{$c := .Context}}{{$d := .Data}}
 {{if not $d.Lib.Packages}}<p>No packages.</p>{{else}}<ul>{{range $d.Lib.Packages}}<li><a href="{{link $c (print "/packages/" .ID)}}">{{.Name}}</a> ({{len .TemplateIDs}} templates){{if ne .Status "active"}} <span class="tag">{{.Status}}</span>{{end}}</li>{{end}}</ul>{{end}}
 <details><summary>New package</summary>
 <form method="post" action="{{prefix}}/api/packages">
@@ -31,9 +32,9 @@
 {{range $d.Areas}}<label><input type="checkbox" name="practice_area_ids" value="{{.ID}}"> {{.Name}}</label>{{end}}
 </fieldset>
 <button>Save package</button>
-</form></details>
+</form></details>{{end}}
 
-<h2>Components</h2>
+{{define "templates.components"}}{{$c := .Context}}{{$d := .Data}}
 {{if not $d.Lib.Components}}<p>No components.</p>{{else}}<ul>{{range $d.Lib.Components}}<li><a href="{{link $c (print "/components/" .ID)}}">{{.Name}}</a> ({{.Category}}){{if ne .Status "active"}} <span class="tag">{{.Status}}</span>{{end}}</li>{{end}}</ul>{{end}}
 <details><summary>New component</summary>
 <form method="post" action="{{prefix}}/api/components" enctype="multipart/form-data">
@@ -44,8 +45,7 @@
 <label>DOCX <input type="file" name="file" accept=".docx"></label>
 <label><input type="checkbox" name="mode" value="blank"> Start blank instead</label>
 <button>Save component</button>
-</form></details>
-{{template "foot" .}}{{end}}
+</form></details>{{end}}
 
 {{define "template_new"}}{{template "head" .}}
 {{$c := .Context}}{{$d := .Data}}
@@ -75,12 +75,12 @@
 </fieldset>
 {{end}}
 
-{{define "template"}}{{template "head" .}}
-{{$c := .Context}}{{$d := .Data}}{{$t := $d.T}}
+{{define "template.summary"}}{{$c := .Context}}{{$t := .Data.T}}
 <p>{{if eq $t.Status "active"}}<span class="tag">Active</span>{{else}}<span class="tag">Archived</span>{{end}}
 <button type="button" data-editor="{{$t.BodyFileID}}">Edit body</button>
-<a href="{{link $c (print "/templates/" $t.ID "/test")}}">Test with matter</a></p>
-<h2>Check template</h2>
+<a href="{{link $c (print "/templates/" $t.ID "/test")}}">Test with matter</a></p>{{end}}
+
+{{define "template.check"}}{{$c := .Context}}{{$d := .Data}}{{$t := $d.T}}
 {{with $d.Check}}
 <p>Tokens filled from records: {{range $i, $k := .Known}}{{if $i}}, {{end}}<code>{{$k.Name}}</code> ({{$k.Source}}){{else}}none{{end}}</p>
 <p>Tokens typed on the form: {{range $i, $k := .Manual}}{{if $i}}, {{end}}<code>{{$k}}</code>{{else}}none{{end}}</p>
@@ -97,10 +97,11 @@
 {{range .Slots}}{{$slot := .}}<label>{{.Slot}} <select name="slots.{{.Slot}}"><option value="">Not mapped</option>{{range $d.Components}}<option value="{{.ID}}"{{if eq .ID $slot.ComponentID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
 <button>Save slots</button>
 </form>{{end}}
-{{end}}
-<h2>Questions</h2>
-{{template "questions_editor" $d.Questions}}
-<h2>Details</h2>
+{{end}}{{end}}
+
+{{define "template.questions"}}{{template "questions_editor" .Data.Questions}}{{end}}
+
+{{define "template.details"}}{{$c := .Context}}{{$d := .Data}}{{$t := $d.T}}
 <form method="post" action="{{prefix}}/api/templates/{{$t.ID}}">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/templates/{{$t.ID}}">
 {{template "template_fields" (fields .Grants $d.Areas $d.Categories $t.Template)}}
@@ -109,16 +110,15 @@
 <form method="post" action="{{prefix}}/api/templates/{{$t.ID}}/{{if eq $t.Status "active"}}archive{{else}}unarchive{{end}}">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/templates/{{$t.ID}}">
 <button>{{if eq $t.Status "active"}}Archive{{else}}Unarchive{{end}}</button>
-</form>
-<h2>Versions</h2>
-<table><thead><tr><th>Version</th><th>Saved by</th><th>How</th><th>When</th></tr></thead><tbody>
-{{range $t.Versions}}<tr><td>v{{.Number}}</td><td>{{.SavedBy}}</td><td>{{.How}}</td><td>{{.CreatedAt}}</td></tr>{{end}}
-</tbody></table>
-<p><small>Restore a version from the file's own page in Togavsu.</small></p>
-{{template "foot" .}}{{end}}
+</form>{{end}}
 
-{{define "component"}}{{template "head" .}}
-{{$c := .Context}}{{$d := .Data}}
+{{define "template.versions"}}
+<table><thead><tr><th>Version</th><th>Saved by</th><th>How</th><th>When</th></tr></thead><tbody>
+{{range .Data.T.Versions}}<tr><td>v{{.Number}}</td><td>{{.SavedBy}}</td><td>{{.How}}</td><td>{{.CreatedAt}}</td></tr>{{end}}
+</tbody></table>
+<p><small>Restore a version from the file's page in Togavsu.</small></p>{{end}}
+
+{{define "component.details"}}{{$c := .Context}}{{$d := .Data}}
 <p>{{$d.C.Category}} <span class="tag">{{$d.C.Status}}</span> <button type="button" data-editor="{{$d.C.BodyFileID}}">Edit body</button></p>
 <form method="post" action="{{prefix}}/api/components/{{$d.C.ID}}">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/components/{{$d.C.ID}}">
@@ -130,15 +130,16 @@
 <form method="post" action="{{prefix}}/api/components/{{$d.C.ID}}/{{if eq $d.C.Status "active"}}archive{{else}}unarchive{{end}}">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/components/{{$d.C.ID}}">
 <button>{{if eq $d.C.Status "active"}}Archive{{else}}Unarchive{{end}}</button>
-</form>
-<h2>Versions</h2>
-<ul>{{range $d.Versions}}<li>v{{.Number}} {{.How}} {{.CreatedAt}}</li>{{end}}</ul>
-{{template "foot" .}}{{end}}
+</form>{{end}}
 
-{{define "package"}}{{template "head" .}}
-{{$c := .Context}}{{$d := .Data}}
+{{define "component.versions"}}
+<ul>{{range .Data.Versions}}<li>v{{.Number}} {{.How}} {{.CreatedAt}}</li>{{end}}</ul>{{end}}
+
+{{define "package.summary"}}{{$d := .Data}}
 <p><span class="tag">{{$d.P.Status}}</span> {{$d.P.Description}}</p>
-<ol>{{range $d.Members}}<li>{{.Name}}{{if ne .Status "active"}} <span class="tag">archived</span>{{end}}</li>{{end}}</ol>
+<ol>{{range $d.Members}}<li>{{.Name}}{{if ne .Status "active"}} <span class="tag">archived</span>{{end}}</li>{{end}}</ol>{{end}}
+
+{{define "package.details"}}{{$c := .Context}}{{$d := .Data}}
 <form method="post" action="{{prefix}}/api/packages/{{$d.P.ID}}">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/packages/{{$d.P.ID}}">
 <label>Name <input name="name" value="{{$d.P.Name}}" required></label>
@@ -149,19 +150,20 @@
 <form method="post" action="{{prefix}}/api/packages/{{$d.P.ID}}/{{if eq $d.P.Status "active"}}archive{{else}}unarchive{{end}}">
 {{template "ctx" $c}}<input type="hidden" name="_return" value="/packages/{{$d.P.ID}}">
 <button>{{if eq $d.P.Status "active"}}Archive{{else}}Unarchive{{end}}</button>
-</form>
-<h2>Questions</h2>
-<p><small>The package's own questions come first on the assemble page, then each template's. A name asked twice is asked once.</small></p>
-{{template "questions_editor" $d.Questions}}
-<h2>Templates</h2>
-<ul>{{range $d.All}}<li><code>{{.ID}}</code> {{.Name}}</li>{{end}}</ul>
-{{template "foot" .}}{{end}}
+</form>{{end}}
 
-{{define "search"}}{{template "head" .}}
-{{$c := .Context}}
-<form method="get" action="{{prefix}}/search">{{template "ctx" $c}}<input type="search" name="q" value="{{.Data.Q}}" aria-label="Search"><button>Search</button></form>
-{{range .Data.Templates}}<p><a href="{{link $c (print "/templates/" .ID)}}">{{.Name}}</a><br><small>{{.Description}}</small></p>{{else}}<p>No templates match.</p>{{end}}
-{{template "foot" .}}{{end}}
+{{define "package.questions"}}
+<p><small>The package's questions come first on the assemble page, then each template's. A name asked twice is asked once.</small></p>
+{{template "questions_editor" .Data.Questions}}{{end}}
+
+{{define "package.templates"}}
+<ul>{{range .Data.All}}<li><code>{{.ID}}</code> {{.Name}}</li>{{end}}</ul>{{end}}
+
+{{define "search.find"}}{{$c := .Context}}
+<form method="get" action="{{prefix}}/search">{{template "ctx" $c}}<input type="search" name="q" value="{{.Data.Q}}" aria-label="Search"><button>Search</button></form>{{end}}
+
+{{define "search.results"}}{{$c := .Context}}
+{{range .Data.Templates}}<p><a href="{{link $c (print "/templates/" .ID)}}">{{.Name}}</a><br><small>{{.Description}}</small></p>{{else}}<p>No templates match.</p>{{end}}{{end}}
 
 {{define "attorneys"}}{{template "head" .}}
 {{$c := .Context}}
