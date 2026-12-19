@@ -94,6 +94,23 @@ func TestScreenLayouts(t *testing.T) {
 		t.Fatalf("after Reset: %v", got)
 	}
 
+	// The module's agent endpoints: with layouts:read and layouts:write the core answers
+	// the arrangement after a change, and the screen draws it.
+	agent := k.want(k.doTok(staff, "POST", "/api/layouts/matter/panels/runs/hide", map[string]any{}), http.StatusOK)
+	if !strings.Contains(agent.Body, `"panels"`) || strings.Contains(agent.Body, "acknowledged") {
+		t.Fatalf("agent hide: %s", agent.Body)
+	}
+	r = k.want(k.doTok(staff, "GET", screen, nil), http.StatusOK)
+	if got := panels(r.Body); !slices.Equal(got, []string{"actions", "files"}) {
+		t.Fatalf("after agent hide: %v", got)
+	}
+	read := k.want(k.doTok(staff, "GET", "/api/layouts/matter", nil), http.StatusOK)
+	if !strings.Contains(read.Body, `"page":"`+page+`"`) {
+		t.Fatalf("agent read: %s", read.Body)
+	}
+	k.want(k.doTok(staff, "GET", "/api/layouts/widget", nil), http.StatusNotFound)
+	k.want(k.doTok(staff, "POST", "/api/layouts/matter/reset", map[string]any{"setup_id": string(modulekit.LayoutStandard)}), http.StatusOK)
+
 	// The Templates tab draws its five panels in order.
 	r = k.want(k.doTok(staff, "GET", "/templates", nil), http.StatusOK)
 	if got := panels(r.Body); !slices.Equal(got, []string{"search", "actions", "templates", "packages", "components"}) {
