@@ -98,8 +98,8 @@ func (s *Server) layoutRoutes() []route {
 				}
 				return lc.Reset(cx, tok, page, modulekit.ID(in.SetupID))
 			})},
-		{Method: "POST", Path: "/api/layouts/{page}/role-layout", Op: "setLayoutRole", In: layoutRoleInput{}, Require: []string{"role"}, Summary: "Make the current arrangement the starting layout for a role (the core lets only admins)",
-			handler: s.layoutAPI(func(lc c, cx ctx, tok, page string, r *http.Request) (a, error) {
+		{Method: "POST", Path: "/api/layouts/{page}/role-layout", Op: "setLayoutRole", In: layoutRoleInput{}, Require: []string{"role"}, Summary: "Make the current arrangement the starting layout for a role (admins only)", Admin: true,
+			handler: s.layoutAPIFor(true, func(lc c, cx ctx, tok, page string, r *http.Request) (a, error) {
 				var in layoutRoleInput
 				if err := bind(r, &in); err != nil {
 					return a{}, err
@@ -112,9 +112,18 @@ func (s *Server) layoutRoutes() []route {
 // layoutAPI answers one layout endpoint: no context token is 401, no core address or
 // module token is the module's "can't reach the core", a page the manifest doesn't
 // declare is 404, then the viewer is checked as on every endpoint and the call made.
-func (s *Server) layoutAPI(call layoutCall) http.HandlerFunc {
-	guarded := s.guard(false, func(w http.ResponseWriter, r *http.Request, v viewer) {
-		arr, err := call(s.layoutClient(), r.Context(), v.Token, r.PathValue("page"), r)
+func (s *Server) layoutAPI(call layoutCall) http.HandlerFunc { return s.layoutAPIFor(false, call) }
+
+// layoutAPIFor is layoutAPI for an endpoint only admins use when admin is set: setting a
+// role's starting layout. Others get the module's 404, as on every admin endpoint; the
+// core checks again.
+func (s *Server) layoutAPIFor(admin bool, call layoutCall) http.HandlerFunc {
+	guarded := s.guard(admin, func(w http.ResponseWriter, r *http.Request, v viewer) {
+		ctx := r.Context()
+		if key := r.Header.Get("Idempotency-Key"); key != "" {
+			ctx = context.WithValue(ctx, idempotencyKey{}, key)
+		}
+		arr, err := call(s.layoutClient(), ctx, v.Token, r.PathValue("page"), r)
 		if err != nil {
 			s.fail(w, r, layoutRefusal(err))
 			return
@@ -149,7 +158,8 @@ func (s *Server) layoutAPI(call layoutCall) http.HandlerFunc {
 func layoutRefusal(err error) error {
 	code := modulekit.Code(err)
 	status := map[string]int{"validation": http.StatusUnprocessableEntity, "unauthenticated": http.StatusUnauthorized,
-		"forbidden": http.StatusForbidden, "not_found": http.StatusNotFound, "layout_limit": http.StatusConflict}[code]
+		"forbidden": http.StatusForbidden, "scope_denied": http.StatusForbidden, "not_found": http.StatusNotFound,
+		"layout_limit": http.StatusConflict, "conflict": http.StatusConflict, "idempotency_conflict": http.StatusConflict}[code]
 	if status == zero {
 		return err
 	}

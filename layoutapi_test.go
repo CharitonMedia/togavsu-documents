@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -38,6 +39,10 @@ type layoutCore struct {
 	refuse  int
 	problem string
 	ack     bool
+	side    map[string]bool
+	roles   string
+	keys    []string
+	verify  int
 }
 
 func (f *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -50,9 +55,19 @@ func (f *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if r.URL.Path == "/api/v1/modules/"+ID+"/context-tokens/verify" {
-		_, _ = w.Write([]byte(`{"viewer_user_id":"user-staff","roles":["staff"]}`))
+		if f.verify != 0 {
+			w.WriteHeader(f.verify)
+			_, _ = w.Write([]byte(`{"code":"internal","message":"down"}`))
+			return
+		}
+		roles := f.roles
+		if roles == "" {
+			roles = "staff"
+		}
+		_, _ = w.Write([]byte(`{"viewer_user_id":"user-staff","roles":["` + roles + `"]}`))
 		return
 	}
+	f.keys = append(f.keys, r.Header.Get("Idempotency-Key"))
 	base := "/api/v1/modules/" + ID + "/layout-pages/matter"
 	raw, _ := io.ReadAll(r.Body)
 	f.calls = append(f.calls, r.Method+" "+r.URL.Path)
@@ -73,6 +88,8 @@ func (f *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch parts[1] {
 		case modulekit.PanelHide:
 			f.hidden[parts[0]] = true
+		case modulekit.PanelSide:
+			f.side[parts[0]] = true
 		case modulekit.PanelUp:
 			var out []string
 			for _, id := range f.order {
@@ -93,7 +110,11 @@ func (f *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	a := modulekit.LayoutArrangement{Page: modulekit.LayoutPageID(ID, "matter"), Title: "Matter documents", SetupLimit: 8, CanSave: true}
 	for i, id := range f.order {
-		a.Panels = append(a.Panels, modulekit.LayoutPanel{ID: id, Title: id, Column: "main", Hidden: f.hidden[id], Order: i})
+		col := "main"
+		if f.side[id] {
+			col = "side"
+		}
+		a.Panels = append(a.Panels, modulekit.LayoutPanel{ID: id, Title: id, Column: col, Side: f.side[id], Hidden: f.hidden[id], Order: i})
 	}
 	_ = json.NewEncoder(w).Encode(a)
 }
@@ -104,7 +125,7 @@ func newLayoutCore(t *testing.T) (*layoutCore, *Server) {
 	for _, p := range layoutPages["matter"].Panels {
 		order = append(order, p.ID)
 	}
-	fc := &layoutCore{module: fakeToken(t), viewer: fakeToken(t), order: order, hidden: map[string]bool{}}
+	fc := &layoutCore{module: fakeToken(t), viewer: fakeToken(t), order: order, hidden: map[string]bool{}, side: map[string]bool{}}
 	core := httptest.NewServer(fc)
 	t.Cleanup(core.Close)
 	return fc, New(Config{Core: core.URL, Token: fc.module})
@@ -144,6 +165,9 @@ func TestLayoutAPICallsTheCore(t *testing.T) {
 		{http.MethodPost, "/api/layouts/matter/role-layout", `{"role":"staff"}`, "POST " + base + "/role-layout", `"role":"staff"`},
 	} {
 		fc, s := newLayoutCore(t)
+		if strings.HasSuffix(c.path, "/role-layout") {
+			fc.roles = "admin"
+		}
 		w := callLayout(t, s, fc.viewer, c.method, c.path, c.body)
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s %s: %d %s", c.method, c.path, w.Code, w.Body.String())
@@ -195,6 +219,10 @@ func TestLayoutAPIMapsCoreErrors(t *testing.T) {
 		{http.StatusForbidden, "forbidden", http.StatusForbidden, "forbidden", true},
 		{http.StatusNotFound, "not_found", http.StatusNotFound, "not_found", true},
 		{http.StatusConflict, "layout_limit", http.StatusConflict, "layout_limit", true},
+		{http.StatusConflict, "conflict", http.StatusConflict, "conflict", true},
+		{http.StatusConflict, "idempotency_conflict", http.StatusConflict, "idempotency_conflict", true},
+		{http.StatusForbidden, "scope_denied", http.StatusForbidden, "scope_denied", true},
+		{http.StatusUnauthorized, "unauthenticated", http.StatusUnauthorized, "unauthenticated", true},
 		{http.StatusInternalServerError, "", http.StatusBadGateway, "core_unavailable", false},
 	} {
 		fc, s := newLayoutCore(t)
@@ -255,6 +283,105 @@ func TestLayoutFormsKeepScreenState(t *testing.T) {
 	loc := w.Header().Get("Location")
 	if w.Code != http.StatusSeeOther || !strings.Contains(loc, "matter_id=matter-1") || !strings.Contains(loc, "context="+fc.viewer) ||
 		strings.Contains(loc, "Generated") || strings.Contains(loc, "stale") {
-		t.Fatalf("back: %d %s", w.Code, loc)
+		t.Fatalf("back: %d %s", w.Code, redact(loc))
+	}
+}
+
+// redact hides context tokens and csrf values in a test failure's message.
+func redact(s string) string { return secretParam.ReplaceAllString(s, "$1=REDACTED") }
+
+var secretParam = regexp.MustCompile(`(context|csrf)=[^&"\s]*`)
+
+// A context check the core can't answer (it is down, or fails) is the module's "can't
+// reach the core", not a sign-in problem; only the core's refusal of the token is 401.
+func TestLayoutAPIVerifyOutageIsNotUnauthorized(t *testing.T) {
+	fc, s := newLayoutCore(t)
+	fc.verify = http.StatusInternalServerError
+	if w := callLayout(t, s, fc.viewer, http.MethodGet, "/api/layouts/matter", ""); w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "core_unavailable") {
+		t.Fatalf("core 500 on verify: %d %s", w.Code, w.Body.String())
+	}
+	down := httptest.NewServer(http.NotFoundHandler())
+	down.Close()
+	s = New(Config{Core: down.URL, Token: fakeToken(t)})
+	if w := callLayout(t, s, fakeToken(t), http.MethodPost, "/api/layouts/matter/setups", `{"name":"Sample"}`); w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "core_unavailable") {
+		t.Fatalf("core unreachable on verify: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// The caller's Idempotency-Key goes on to the core with the layout change, and the
+// OpenAPI document lists the header on every layout change.
+func TestLayoutAPIPassesIdempotencyKey(t *testing.T) {
+	fc, s := newLayoutCore(t)
+	key := fakeToken(t)
+	r := httptest.NewRequest(http.MethodPost, "/api/layouts/matter/panels/files/hide", strings.NewReader("{}"))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Togavsu-Context-Token", fc.viewer)
+	r.Header.Set("Idempotency-Key", key)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != http.StatusOK || !slices.Contains(fc.keys, key) {
+		t.Fatalf("key not forwarded: %d", w.Code)
+	}
+	doc := callLayout(t, s, fc.viewer, http.MethodGet, "/api/openapi.json", "")
+	var spec struct {
+		Paths map[string]map[string]struct {
+			Roles      []string `json:"x-roles"`
+			Parameters []struct {
+				Name, In string
+			} `json:"parameters"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(doc.Body.Bytes(), &spec); err != nil {
+		t.Fatal(err)
+	}
+	for path, ops := range spec.Paths {
+		if !strings.HasPrefix(path, Prefix+"/api/layouts/") {
+			continue
+		}
+		for method, op := range ops {
+			has := slices.ContainsFunc(op.Parameters, func(p struct{ Name, In string }) bool { return p.Name == "Idempotency-Key" && p.In == "header" })
+			if has != (method != "get") {
+				t.Fatalf("%s %s: Idempotency-Key listed %v", method, path, has)
+			}
+		}
+	}
+	if roles := spec.Paths[Prefix+"/api/layouts/{page}/role-layout"]["post"].Roles; !slices.Equal(roles, []string{"admin"}) {
+		t.Fatalf("role-layout x-roles %v", roles)
+	}
+}
+
+// Only admins set a role's starting layout; staff get the module's 404 with no core call.
+func TestLayoutAPIRoleLayoutIsForAdmins(t *testing.T) {
+	fc, s := newLayoutCore(t)
+	if w := callLayout(t, s, fc.viewer, http.MethodPost, "/api/layouts/matter/role-layout", `{"role":"staff"}`); w.Code != http.StatusNotFound || len(fc.calls) != 0 {
+		t.Fatalf("staff: %d %v", w.Code, fc.calls)
+	}
+}
+
+// A layout form carrying a context token other than the one the request was checked
+// with is refused, whether the other token is in the address, the header or the form.
+func TestLayoutFormsRefuseMixedTokens(t *testing.T) {
+	fc, s := newLayoutCore(t)
+	other := fakeToken(t)
+	for _, c := range []struct{ query, header, form string }{
+		{fc.viewer, "", other},
+		{"", fc.viewer, other},
+		{fc.viewer, other, fc.viewer},
+	} {
+		path := "/layout/panel"
+		if c.query != "" {
+			path += "?context=" + c.query
+		}
+		form := "context=" + c.form + "&page=matter&panel=actions&op=hide&back=%2Fm%2Fdocuments%2Fmatter"
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if c.header != "" {
+			r.Header.Set("X-Togavsu-Context-Token", c.header)
+		}
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		if w.Code != http.StatusForbidden || len(fc.calls) != 0 {
+			t.Fatalf("mixed tokens: %d, core calls %v", w.Code, fc.calls)
+		}
 	}
 }
