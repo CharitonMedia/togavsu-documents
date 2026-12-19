@@ -1,6 +1,8 @@
 package acceptance
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -33,7 +35,7 @@ func TestScreenLayouts(t *testing.T) {
 	staff := k.ctx(coretest.Staff, k.Open)
 
 	list := k.Staff.Must(http.StatusOK, "GET", "/api/v1/layout-pages", nil)
-	for _, page := range []string{"templates", "template", "package", "component", "drafts", "matter", "pick", "file", "quick", "search"} {
+	for _, page := range []string{"templates", "template", "package", "component", "drafts", "matter", "pick", "file", "quick", "search", "test-pick"} {
 		if !strings.Contains(list.Body, `"`+modulekit.LayoutPageID(documents.ID, page)+`"`) {
 			t.Fatalf("layout-pages doesn't list %s: %s", page, list.Body)
 		}
@@ -59,7 +61,7 @@ func TestScreenLayouts(t *testing.T) {
 	move := url.Values{"context": {staff}, "page": {"matter"}, "back": {back}, "panel": {"files"}, "op": {modulekit.PanelUp}, "past": {"runs"}, "edit": {"1"}}
 	res := k.doTok(staff, "POST", "/layout/panel", move)
 	if res.Code != http.StatusSeeOther || !strings.Contains(res.Loc, "context="+url.QueryEscape(staff)) || !strings.Contains(res.Loc, "edit=1") {
-		t.Fatalf("move: %d %q", res.Code, res.Loc)
+		t.Fatalf("move: %d %q", res.Code, redact(res.Loc))
 	}
 	r = k.want(k.doTok(staff, "GET", screen, nil), http.StatusOK)
 	if got := panels(r.Body); !slices.Equal(got, []string{"actions", "files", "runs"}) {
@@ -111,6 +113,34 @@ func TestScreenLayouts(t *testing.T) {
 	k.want(k.doTok(staff, "GET", "/api/layouts/widget", nil), http.StatusNotFound)
 	k.want(k.doTok(staff, "POST", "/api/layouts/matter/reset", map[string]any{"setup_id": string(modulekit.LayoutStandard)}), http.StatusOK)
 
+	// A named default: save the current arrangement (Recent runs hidden) as the default,
+	// show the panel again, and Reset with no choice opens the default. A second save
+	// under the same name is a conflict, and the page's saved setups have a limit.
+	k.want(k.doTok(staff, "POST", "/api/layouts/matter/panels/runs/hide", map[string]any{}), http.StatusOK)
+	saved := k.want(k.doTok(staff, "POST", "/api/layouts/matter/setups", map[string]any{"name": "Drafting", "default": true}), http.StatusOK)
+	var arr modulekit.LayoutArrangement
+	if err := json.Unmarshal([]byte(saved.Body), &arr); err != nil || arr.SetupLimit < 1 {
+		t.Fatalf("save: %v %s", err, saved.Body)
+	}
+	k.want(k.doTok(staff, "POST", "/api/layouts/matter/panels/runs/show", map[string]any{}), http.StatusOK)
+	if got := panels(k.want(k.doTok(staff, "GET", screen, nil), http.StatusOK).Body); len(got) != 3 {
+		t.Fatalf("after show: %v", got)
+	}
+	k.want(k.doTok(staff, "POST", "/api/layouts/matter/reset", map[string]any{}), http.StatusOK)
+	if got := panels(k.want(k.doTok(staff, "GET", screen, nil), http.StatusOK).Body); !slices.Equal(got, []string{"actions", "files"}) {
+		t.Fatalf("Reset to the named default: %v", got)
+	}
+	if dup := k.doTok(staff, "POST", "/api/layouts/matter/setups", map[string]any{"name": "Drafting"}); dup.Code != http.StatusConflict || !strings.Contains(dup.Body, `"conflict"`) {
+		t.Fatalf("duplicate name: %d %s", dup.Code, dup.Body)
+	}
+	for i := 2; i <= arr.SetupLimit; i++ {
+		k.want(k.doTok(staff, "POST", "/api/layouts/matter/setups", map[string]any{"name": fmt.Sprintf("Setup %d", i)}), http.StatusOK)
+	}
+	if full := k.doTok(staff, "POST", "/api/layouts/matter/setups", map[string]any{"name": "One too many"}); full.Code != http.StatusConflict || !strings.Contains(full.Body, "layout_limit") {
+		t.Fatalf("setup limit: %d %s", full.Code, full.Body)
+	}
+	k.want(k.doTok(staff, "POST", "/api/layouts/matter/reset", map[string]any{"setup_id": string(modulekit.LayoutStandard)}), http.StatusOK)
+
 	// The Templates tab draws its five panels in order.
 	r = k.want(k.doTok(staff, "GET", "/templates", nil), http.StatusOK)
 	if got := panels(r.Body); !slices.Equal(got, []string{"search", "actions", "templates", "packages", "components"}) {
@@ -121,3 +151,8 @@ func TestScreenLayouts(t *testing.T) {
 		k.want(k.doTok(c, "POST", "/layout/panel", url.Values{"context": {c}, "page": {"matter"}, "panel": {"files"}, "op": {modulekit.PanelHide}}), http.StatusNotFound)
 	}
 }
+
+// redact hides context tokens and csrf values in a test failure's message.
+func redact(s string) string { return secretParam.ReplaceAllString(s, "$1=REDACTED") }
+
+var secretParam = regexp.MustCompile(`(context|csrf)(=|%3D)[^&"\s]*`)

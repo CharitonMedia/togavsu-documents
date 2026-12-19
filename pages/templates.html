@@ -209,13 +209,13 @@
 <button>Save questions</button>
 </form>{{end}}
 
-{{define "test_pick"}}{{template "head" .}}
-{{$c := .Context}}{{$t := .Data.T}}
+{{define "test-pick.find"}}{{$c := .Context}}{{$t := .Data.T}}
 <p>Pick a matter to fill this template from. The preview is a DOCX for you to look at; it isn't filed and nothing is saved.</p>
 <form method="get" action="{{prefix}}/templates/{{$t.ID}}/test">{{template "ctx" $c}}<input type="search" name="q" value="{{.Data.Q}}" placeholder="Find a matter" aria-label="Find a matter"><button>Find</button></form>
-{{range .Data.Matters}}<p><a href="{{link $c (print "/templates/" $t.ID "/test") "matter_id" .ID}}">{{.Number}} {{.Name}}</a></p>{{else}}<p>No matters found.</p>{{end}}
-<p><a href="{{link $c (print "/templates/" $t.ID)}}">Back to the template</a></p>
-{{template "foot" .}}{{end}}
+<p><a href="{{link $c (print "/templates/" $t.ID)}}">Back to the template</a></p>{{end}}
+
+{{define "test-pick.matters"}}{{$c := .Context}}{{$t := .Data.T}}
+{{range .Data.Matters}}<p><a href="{{link $c (print "/templates/" $t.ID "/test") "matter_id" .ID}}">{{.Number}} {{.Name}}</a></p>{{else}}<p>No matters found.</p>{{end}}{{end}}
 
 {{define "test"}}{{template "head" .}}
 {{$c := .Context}}{{$m := .Matter}}{{$a := .Data.A}}{{$in := .Data.In}}{{$t := .Data.T}}

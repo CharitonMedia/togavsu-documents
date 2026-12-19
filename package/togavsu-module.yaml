@@ -196,6 +196,13 @@ layout_pages:
         title: Search
       - id: results
         title: Templates
+  - id: test-pick
+    title: Test with matter
+    panels:
+      - id: find
+        title: Find a matter
+      - id: matters
+        title: Matters
 help:
   heading: Documents and templates
   pages:
@@ -303,7 +310,7 @@ help:
         - saveAttorney saves every profile field; a field left out is saved empty.
         - releaseFile works only on a trashed file the module holds, and needs `confirm_name` for a template or component body. Releasing a template or component takes it out of the library, and the files generated from it and their run history stay. Releasing a generated file or PDF takes it off its run. After release, the core can purge the trashed file.
 
-        Screen layouts: each person's arrangement of the documents screens. Anyone who can open a screen can arrange it, staff included. `page` is one of templates, template, package, component, drafts, matter, pick, file, quick or search.
+        Screen layouts: each person's arrangement of the documents screens. Anyone who can open a screen can arrange it, staff included. `page` is one of templates, template, package, component, drafts, matter, pick, file, quick, search, or test-pick (the Test with matter picker).
 
         - getLayout (GET `layouts/{page}`) reads the arrangement: panels in order, saved setups and Reset choices.
         - changeLayoutPanel (POST `layouts/{page}/panels/{panel}/{op}`) hides, shows or moves one panel. `op` is hide, show, up, down, side or main. The body can name `past`, the shown panel to move past.
@@ -311,7 +318,8 @@ help:
         - applyLayoutSetup, defaultLayoutSetup, renameLayoutSetup (with `name`) and overwriteLayoutSetup (POST `layouts/{page}/setups/{setup_id}/apply`, `/default`, `/rename`, `/overwrite`) open, make default, rename or replace a saved setup. deleteLayoutSetup (DELETE `layouts/{page}/setups/{setup_id}`) deletes one.
         - resetLayout (POST `layouts/{page}/reset`) opens a Reset choice by `setup_id`; with none it opens the default setup, else the standard layout.
         - setLayoutRole (POST `layouts/{page}/role-layout`) with `role` makes the current arrangement the starting layout for that role. Only admins can do this.
-        - Each answers the arrangement after the change. A full set of saved setups is 409.
+        - Each answers the arrangement after the change. A full set of saved setups is 409, and so is a name another saved setup already has.
+        - Send an `Idempotency-Key` header with a change and a retry with the same key makes the change once.
 events: [file.updated, file.trashed]
 data:
   extends:
