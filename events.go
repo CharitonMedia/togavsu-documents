@@ -128,8 +128,7 @@ func (s *Server) holds(ctx context.Context, q interface {
 
 // held lists the trashed files the module holds. The candidates are the trashed files
 // the core lists to the admin, so a file whose file.trashed event never reached the
-// module (the core withholds events about a walled matter, and a module misses events
-// while it is down) still shows; each candidate is kept when a module row points at it.
+// module (a module misses events while it is down) still shows; each candidate is kept when a module row points at it.
 func (s *Server) held(ctx context.Context, v viewer) ([]Held, error) {
 	fs, err := listAll[coreFile](ctx, s, "/api/v1/files", url.Values{"trashed": {"true"}}, v.Token)
 	if err != nil {
