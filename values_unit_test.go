@@ -303,9 +303,8 @@ func TestQuestionRows(t *testing.T) {
 	}
 }
 
-// The client SSN or EIN merge field: attorneys, staff and admins get the number or, with
-// none on file, none. A client or accountant, or a core redaction marker, leaves the
-// name undefined so the run stops rather than printing a blank.
+// Staff can use an identifier returned by the core. An empty staff response is
+// ambiguous on older cores, so it stays undefined, as do redacted values.
 func TestIdentifierValueByRole(t *testing.T) {
 	const num = "900-55-0042"
 	for _, c := range []struct {
@@ -316,7 +315,10 @@ func TestIdentifierValueByRole(t *testing.T) {
 	}{
 		{[]string{"staff"}, `"` + num + `"`, num, true},
 		{[]string{"attorney"}, `{"redacted":false,"value":"` + num + `"}`, num, true},
-		{[]string{"staff"}, `null`, nil, true},
+		{[]string{"staff"}, `null`, nil, false},
+		{[]string{"staff"}, `""`, nil, false},
+		{[]string{"staff"}, ``, nil, false},
+		{[]string{"attorney"}, `null`, nil, true},
 		{[]string{"admin"}, ``, nil, true},
 		{[]string{"staff"}, `{"redacted":true}`, nil, false},
 		{[]string{"client"}, `null`, nil, false},

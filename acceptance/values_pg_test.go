@@ -63,30 +63,36 @@ func TestMODTPL11UndefinedOnCore(t *testing.T) {
 		t.Fatal("a refused run published or wrote an event")
 	}
 
-	// The contact identifier, when the core takes one: the attorney's run fills it, and
-	// so does a staff member's once the core gives staff the identifier as it gives
-	// attorneys (the core's staff access change). On a pinned core that still withholds
-	// it from staff, the staff run is not checked here; the fakecore suite covers it.
+	// Check the staff run even on a core that withholds the identifier.
 	const synthetic = "900-55-0042"
 	idTm := k.template(coretest.Attorney, "Identity affidavit", docx(para("Affiant {{ client.full_name }}, number {{ client.identifier }}.")), nil)
-	if res := k.Admin.Do("PATCH", "/api/v1/contacts/"+w.Avery, map[string]any{"identifier": synthetic}); res.Code == http.StatusOK {
-		whos := []string{coretest.Attorney}
-		if got, _ := k.Staff.Must(http.StatusOK, "GET", "/api/v1/contacts/"+w.Avery, nil).JSON["identifier"].(string); got == synthetic {
-			whos = append(whos, coretest.Staff)
-		} else {
-			t.Logf("this core withholds the identifier from staff, so only the attorney run is checked")
-		}
-		for _, who := range whos {
-			var run documents.Run
-			k.decode(k.want(k.generate(who, w.Matter, map[string]any{"template_id": idTm.ID}), http.StatusCreated), &run)
-			if got := k.text(run.FileIDs[0]); !strings.Contains(got, "Affiant Avery Sample, number "+synthetic+".") {
-				t.Fatalf("%s draft: %s", who, got)
+	k.Admin.Must(http.StatusOK, "PATCH", "/api/v1/contacts/"+w.Avery, map[string]any{"identifier": synthetic})
+	staffContact := k.Staff.Must(http.StatusOK, "GET", "/api/v1/contacts/"+w.Avery, nil)
+	wantText := "Affiant Avery Sample, number " + synthetic + "."
+	for _, who := range []string{coretest.Attorney, coretest.Staff} {
+		if who == coretest.Staff && staffContact.JSON["identifier"] != synthetic {
+			files := k.Count(`SELECT count(*) FROM core.files`)
+			refusal := k.want(k.generate(who, w.Matter, map[string]any{"template_id": idTm.ID}), http.StatusUnprocessableEntity)
+			if !strings.Contains(refusal.Body, "client.identifier") || k.Count(`SELECT count(*) FROM core.files`) != files {
+				t.Fatal("generation with a withheld identifier should report the missing field and publish no file")
 			}
+			preview := k.want(k.do(who, "POST", "/api/templates/"+idTm.ID+"/test", "", map[string]any{"matter_id": w.Matter}), http.StatusUnprocessableEntity)
+			if !strings.Contains(preview.Body, "client.identifier") {
+				t.Fatal("preview with a withheld identifier should report the missing field")
+			}
+			continue
 		}
-		k.nowhere(synthetic)
-	} else {
-		t.Logf("the core refused a contact identifier here (%d), so only the wall part runs", res.Code)
+		var run documents.Run
+		k.decode(k.want(k.generate(who, w.Matter, map[string]any{"template_id": idTm.ID}), http.StatusCreated), &run)
+		if got := k.text(run.FileIDs[0]); !strings.Contains(got, wantText) {
+			t.Fatalf("%s draft lacks the identifier", who)
+		}
+		preview := k.want(k.do(who, "POST", "/api/templates/"+idTm.ID+"/test", "", map[string]any{"matter_id": w.Matter}), http.StatusOK)
+		if got := docText([]byte(preview.Body), "word/document.xml"); !strings.Contains(got, wantText) {
+			t.Fatalf("%s preview lacks the identifier", who)
+		}
 	}
+	k.nowhere(synthetic)
 
 	// Staff outside the wall can't build values on the walled matter at all.
 	tok := k.ctx(coretest.Staff, "")

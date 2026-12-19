@@ -241,7 +241,7 @@ Schema `mod_documents`, created by the core at install. Ids are UUIDv7 text, as 
 
 **0001_library.sql**
 
-- `templates`: `id` PK; `slug` unique; `name`; `doc_class` (`pleading`, `letter`, `estate`, `other`); `topics TEXT[]`; `description`; `body_file_id` NOT NULL unique, FK core.files; `output` (`docx`, `docx_and_pdf`); `attorney_only BOOLEAN` (outputs inherit it); `category_id TEXT NULL` (a Doc Tender category id, a hint only; categories aren't a linkable core record); `status` (`active`, `archived`); `created_by` FK core.users; `created_at`; `updated_at`.
+- `templates`: `id` PK; `slug` unique; `name`; `doc_class` (`pleading`, `letter`, `estate`, `other`); `topics TEXT[]`; `description`; `body_file_id` NOT NULL unique, FK core.files; `output` (`docx`, `docx_and_pdf`); `attorney_only BOOLEAN` (outputs inherit the firm-only flag, which keeps them from clients. The core decides whether staff can read them); `category_id TEXT NULL` (a Doc Tender category id, a hint only; categories aren't a linkable core record); `status` (`active`, `archived`); `created_by` FK core.users; `created_at`; `updated_at`.
 - `template_practice_areas`: `template_id` FK templates, `practice_area_id` FK core.practice_areas; PK both. No rows means every practice area.
 - `components`: `id` PK; `slug` unique; `name`; `category` (`caption`, `signature`, `certificate`, `letterhead`, `other`); `description`; `body_file_id` NOT NULL unique, FK core.files; `status`; `created_by` FK core.users; `created_at`; `updated_at`.
 - `template_slots`: `template_id` FK templates, `slot` (lower-case name), `component_id` FK components; PK (`template_id`, `slot`).
@@ -528,7 +528,7 @@ Only the Go standard library and the repo's existing dependencies are used; no P
 ## 10. Out of scope
 
 - **Questionnaire tokens and the DocForge engine.** Unified's `q_*`, `principal_*`, marital and children statement tokens and its serializer-to-engine call read questionnaire answers, which the intake module (PRD 9.8 item 3) owns. Until a later version of this module requests the intake module's published answers view, those tokens are manual fills. DocForge's engine and its template families stay in the DocForge project.
-- **Encrypted identifiers.** No token reads an SSN or EIN. A person types one on the form or in the editor, and the module never stores it.
+- **Encrypted identifiers.** `client.identifier` fills an SSN or EIN in a draft or preview when the core returns it to an attorney, staff member, or admin. If the core redacts it or returns an empty value to staff, the field is undefined and rendering stops. The module keeps the identifier out of its tables, logs, and events.
 - **Quick Parts and building blocks.** They belong to LawCraft in the core editor.
 - **Page split and merge** of scanned PDFs (`page-assembly.ts`). That's Doc Tender's review work in the core.
 - **Client bulk download.** The client portal module (PRD 9.8 item 6) gives clients their own Download all.

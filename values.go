@@ -241,10 +241,8 @@ func (b valueBuilder) contact(c coreContact, addr *coreAddress) (map[string]any,
 	return out, nil
 }
 
-// identifier reads the contact's SSN or EIN. The core sends it to attorneys, staff and
-// admins; to anyone else it sends nothing or {"redacted": true}, and the
-// field is left undefined so a template using it stops. A viewer who may read it and a
-// contact with none gives none.
+// identifier reads the contact's SSN or EIN when the core returns it. A redacted
+// identifier stays undefined so a template that needs it stops.
 func (b valueBuilder) identifier(raw json.RawMessage) (any, bool) {
 	var text string
 	if json.Unmarshal(raw, &text) == nil && text != "" {
@@ -262,10 +260,9 @@ func (b valueBuilder) identifier(raw json.RawMessage) (any, bool) {
 			return *shown.Value, true
 		}
 	}
-	// Empty: the core sends the same empty field for "none on file" and "not yours to
-	// read", so only a viewer the core lets read it (an attorney, staff member or admin)
-	// gets none.
-	if b.v.firm() {
+	// Older cores use the same empty value for a missing identifier and one withheld
+	// from staff. Only attorneys and admins can safely interpret it as none.
+	if b.v.has("attorney", "admin") {
 		return nil, true
 	}
 	return nil, false
