@@ -46,8 +46,7 @@ func TestMODTPL10ForBlockOnCore(t *testing.T) {
 }
 
 // MOD-TPL-11: an undefined name stops the run naming it and its paragraph. A field the
-// viewer can't read (a walled matter's values) is undefined, so the run stops rather
-// than printing a blank. The contact identifier (SSN or EIN) fills for attorneys, staff
+// viewer can't read is undefined, so the run stops rather than printing a blank. The contact identifier (SSN or EIN) fills for attorneys, staff
 // and admins alike.
 func TestMODTPL11UndefinedOnCore(t *testing.T) {
 	k := installed(t)
@@ -93,17 +92,6 @@ func TestMODTPL11UndefinedOnCore(t *testing.T) {
 		}
 	}
 	k.nowhere(synthetic)
-
-	// Staff outside the wall can't build values on the walled matter at all.
-	tok := k.ctx(coretest.Staff, "")
-	for _, p := range []string{"/templates/" + tm.ID + "/test?matter_id=" + k.Walled} {
-		if res := k.doTok(tok, "GET", p, nil); res.Code != http.StatusNotFound {
-			t.Errorf("%s: %d", p, res.Code)
-		}
-	}
-	if res := k.doTok(tok, "POST", "/api/templates/"+tm.ID+"/test", map[string]any{"matter_id": k.Walled}); res.Code != http.StatusNotFound {
-		t.Errorf("preview on the walled matter: %d", res.Code)
-	}
 }
 
 // MOD-TPL-12: Test with matter returns a preview DOCX and makes no file, upload, run,

@@ -75,8 +75,8 @@ WHERE r.finished_at >= $1`
 		}
 		// The live read refreshes the cache that file.updated marked stale, and the trash
 		// flag both ways: a restored file comes back (restoreFile sends file.updated),
-		// and the core withholds events about a walled matter, so the flag alone never
-		// hides a row.
+		// and a module misses events while it is down, so the flag alone never hides a
+		// row.
 		trashed := f.TrashedAt != nil
 		_, _ = s.c.DB.ExecContext(ctx, `UPDATE generated_files SET status_cache = $2, trashed = $3, updated_at = $4 WHERE file_id = $1 AND (status_cache <> $2 OR trashed <> $3)`, d.FileID, f.status(), trashed, s.now())
 		if trashed {

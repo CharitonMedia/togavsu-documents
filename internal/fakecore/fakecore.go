@@ -1,7 +1,7 @@
 // Package fakecore is an in-memory stand-in for the Togavsu core API, for the module's
 // tests. It serves the core operations the Documents module calls, with the core's
-// access rules that the module relies on (module token, context tokens, roles, matter
-// walls, firm-only (attorney_only) files, optional scopes), and keeps skeleton core rows in
+// access rules that the module relies on (module token, context tokens, roles,
+// firm-only (attorney_only) files, optional scopes), and keeps skeleton core rows in
 // Postgres so the module's foreign keys and the purge refusal behave as on a real core.
 //
 // It includes the core operations from docs/modules/CORE-CHANGES.md that core main
@@ -85,7 +85,6 @@ type Matter struct {
 	ResponsibleAttorneyUserID *string        `json:"responsible_attorney_user_id"`
 	OpenedOn                  *string        `json:"opened_on"`
 	CustomFields              []CustomValue  `json:"custom_fields"`
-	Wall                      []string       `json:"-"`
 	Extra                     map[string]any `json:"-"`
 }
 
@@ -113,8 +112,8 @@ type Contact struct {
 	// Identifier is the SSN or EIN. As in the core, an attorney, staff member or admin
 	// reads it; anyone else gets null.
 	Identifier string `json:"-"`
-	// Hidden makes the contact a 404 for every viewer, as a contact the viewer can't
-	// reach under a wall is.
+	// Hidden makes the contact a 404 for every viewer, as a contact the core no longer
+	// returns is.
 	Hidden bool `json:"-"`
 }
 
@@ -1014,19 +1013,9 @@ func (c *Core) rows(query string, args ...any) ([]map[string]any, error) {
 	return out, rs.Err()
 }
 
-func (c *Core) matterVisible(u *User, m *Matter) bool {
-	if !u.firm() {
-		return false
-	}
-	if len(m.Wall) == 0 {
-		return true
-	}
-	for _, id := range m.Wall {
-		if id == u.ID {
-			return true
-		}
-	}
-	return false
+// matterVisible: every firm user (admin, attorney, staff) reads every matter.
+func (c *Core) matterVisible(u *User, _ *Matter) bool {
+	return u.firm()
 }
 
 func (c *Core) matter(u *User, id string) (*Matter, error) {

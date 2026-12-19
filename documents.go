@@ -3,8 +3,8 @@
 // zips, and version notes, compare and copy on top of the core's file versions.
 //
 // The module runs in its own container. It reaches core records only through the core
-// API with its scoped token and the viewer's context token, so walls, roles and
-// firm-only (attorney_only) rules come from the core. It keeps its own rows in its own schema
+// API with its scoped token and the viewer's context token, so roles and firm-only
+// (attorney_only) rules come from the core. It keeps its own rows in its own schema
 // (mod_documents) through its own database login, and never keeps file bytes: every
 // template body, component body and generated output is a core file.
 package documents
@@ -24,7 +24,7 @@ import (
 const ID = "documents"
 
 // Version is the module version from the manifest.
-const Version = "1.1.0"
+const Version = "1.1.1"
 
 // Prefix is where the core serves the module's pages (PRD 9.4).
 const Prefix = "/m/" + ID

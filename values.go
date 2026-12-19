@@ -16,10 +16,10 @@ import (
 //
 // Values are plain data: text, true or false, whole numbers, decimals, none, lists and
 // objects. Dates are ISO text (YYYY-MM-DD) and lists are lists. A field the viewer
-// can't read under walls or firm-only rules is left out of its object, never
-// blanked, so a template that uses it stops with the name instead of printing an empty
-// space. Everything is read through the core's API as the viewer, so the core's walls
-// and redaction decide what the module sees.
+// can't read under firm-only rules is left out of its object, never blanked, so a
+// template that uses it stops with the name instead of printing an empty space.
+// Everything is read through the core's API as the viewer, so the core's roles and
+// redaction decide what the module sees.
 
 // Object roots a template can read, beside the 1.x token names.
 const (
