@@ -1,5 +1,5 @@
 {{define "head"}}<!doctype html>
-<html lang="en">
+<html lang="en"{{if .Screen}} data-mode="device"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,7 +25,7 @@
 {{.Bar}}
 <div class="matter-grid{{if not .Side}} one{{end}}">
 <div class="matter-main">
-{{range .Main}}{{template "screen_panel" .}}{{else}}<p class="note">Every panel on this page is hidden.{{if $.Screen.Arranged}} Click Customize to show one.{{end}}</p>{{end}}
+{{range .Main}}{{template "screen_panel" .}}{{else}}{{if not .Side}}<p class="note">Every panel on this page is hidden.{{if $.Screen.Arranged}} Click Customize to show one.{{end}}</p>{{end}}{{end}}
 </div>
 {{if .Side}}<aside class="matter-side" aria-label="Side panels">
 {{range .Side}}{{template "screen_panel" .}}{{end}}

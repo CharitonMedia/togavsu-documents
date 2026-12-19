@@ -2,10 +2,12 @@ package documents
 
 import (
 	"bytes"
+	"context"
 	"html/template"
 	"net/http"
 	"net/url"
 
+	"github.com/CharitonMedia/togavsu-documents/internal/modkit"
 	"github.com/CharitonMedia/togavsu/pkg/modulekit"
 )
 
@@ -39,7 +41,32 @@ var layoutPages = func() map[string]modulekit.LayoutPage {
 }()
 
 func (s *Server) layoutClient() modulekit.LayoutClient {
-	return modulekit.LayoutClient{Core: s.c.Core, Token: s.c.Token, Module: ID, HTTP: s.c.HTTP}
+	hc := http.Client{}
+	if s.c.HTTP != nil {
+		hc = *s.c.HTTP
+	}
+	hc.Transport = idempotencyTransport{base: hc.Transport}
+	return modulekit.LayoutClient{Core: s.c.Core, Token: s.c.Token, Module: ID, HTTP: &hc}
+}
+
+// idempotencyKey carries an agent's Idempotency-Key from a layout endpoint to the core.
+type idempotencyKey struct{}
+
+// idempotencyTransport sends the caller's Idempotency-Key, when the request's context
+// holds one, with each layout call, so an agent that retries a change gets the core's
+// first answer back and the change is made once.
+type idempotencyTransport struct{ base http.RoundTripper }
+
+func (t idempotencyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	base := t.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	if key, _ := req.Context().Value(idempotencyKey{}).(string); key != "" {
+		req = req.Clone(req.Context())
+		req.Header.Set("Idempotency-Key", key)
+	}
+	return base.RoundTrip(req)
 }
 
 // standardView is page as the manifest declares it, with no setup bar: what a screen
@@ -78,7 +105,7 @@ type screenPanel struct {
 // arrangedPage draws a layout page: each shown panel's body is the template
 // "<page>.<panel>" run with the page's data, placed in the viewer's order.
 func (s *Server) arrangedPage(w http.ResponseWriter, r *http.Request, v viewer, page, title string, m *coreMatter, data any) {
-	pd := pageData{Title: title, Context: contextToken(r), Viewer: v, Matter: m,
+	pd := pageData{Title: title, Context: v.Token, Viewer: v, Matter: m,
 		Grants: s.grants(r.Context(), v.Token), Data: data, Message: r.URL.Query().Get("message")}
 	sc, err := s.arrange(r, page, pd)
 	if err != nil {
@@ -90,8 +117,22 @@ func (s *Server) arrangedPage(w http.ResponseWriter, r *http.Request, v viewer, 
 	s.render(w, http.StatusOK, "screen", pd)
 }
 
+// arrange reads the viewer's arrangement as the viewer the guard verified (pd.Context):
+// the kit reads the token from the query, so a screen opened with the header alone, or
+// with a different token in the query, still asks for this viewer's layout. The read
+// waits layoutWait at most; past that the screen draws the manifest's order.
 func (s *Server) arrange(r *http.Request, page string, pd pageData) (*screen, error) {
-	lv, err := modulekit.LayoutViewFor(r, s.layoutClient(), page, layoutAction)
+	var lv modulekit.LayoutView
+	err := errNoViewer
+	if pd.Context != "" {
+		ctx, cancel := context.WithTimeout(r.Context(), layoutWait)
+		defer cancel()
+		r2 := r.Clone(ctx)
+		q := r2.URL.Query()
+		q.Set(modulekit.ContextParam, pd.Context)
+		r2.URL.RawQuery = q.Encode()
+		lv, err = modulekit.LayoutViewFor(r2, s.layoutClient(), page, layoutAction)
+	}
 	sc := &screen{Page: page, Arranged: err == nil}
 	if err != nil {
 		lv = standardView(page)
@@ -115,20 +156,29 @@ func (s *Server) arrange(r *http.Request, page string, pd pageData) (*screen, er
 	return sc, nil
 }
 
-// layoutForms serves the setup bar's and Customize buttons' forms. It sends the frame
-// back with the form's context token, which the page keeps fresh, in place of the one
-// the screen was opened with, so a change made after the first token ran out still
-// lands on a working screen.
+// layoutForms serves the setup bar's and Customize buttons' forms. The guard verifies
+// one context token (query, header or form field); every token the request carries must
+// be that one, so the role check and the layout change are for the same person. The kit
+// then makes the change with that token, and the frame goes back with it: the page keeps
+// the form's token fresh, so a change made after the first token ran out still lands on
+// a working screen.
 func (s *Server) layoutForms() http.Handler {
 	kit := modulekit.LayoutFormHandler(s.layoutClient())
-	return s.guard(false, func(w http.ResponseWriter, r *http.Request, _ viewer) {
+	return s.guard(false, func(w http.ResponseWriter, r *http.Request, v viewer) {
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "the form could not be read", http.StatusBadRequest)
 			return
 		}
+		for _, tok := range []string{r.URL.Query().Get(modulekit.ContextParam), r.Header.Get(modkit.ContextHeader), r.PostForm.Get(modulekit.ContextParam)} {
+			if tok != "" && tok != v.Token {
+				s.fail(w, r, errMixedTokens)
+				return
+			}
+		}
+		r.PostForm.Set(modulekit.ContextParam, v.Token)
 		if back, err := url.Parse(r.PostForm.Get("back")); err == nil && back.Path != "" {
 			q := back.Query()
-			q.Set(modulekit.ContextParam, r.PostForm.Get(modulekit.ContextParam))
+			q.Set(modulekit.ContextParam, v.Token)
 			// The screen keeps its state (matter_id, the selected item); the last
 			// action's message is not shown again after a layout change.
 			q.Del("message")
@@ -138,3 +188,7 @@ func (s *Server) layoutForms() http.Handler {
 		kit.ServeHTTP(w, r)
 	})
 }
+
+// errMixedTokens refuses a layout form that carries two different context tokens: the
+// change would be checked as one person and made as another.
+var errMixedTokens = &inputError{Status: http.StatusForbidden, Code: "forbidden", Msg: "the form's context token is not the one this request was checked with"}

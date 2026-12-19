@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"mime"
@@ -94,7 +95,14 @@ func (s *Server) viewer(r *http.Request) (viewer, error) {
 		MatterID *string  `json:"matter_id"`
 	}
 	if err := s.call(r.Context(), http.MethodPost, "/api/v1/modules/"+ID+"/context-tokens/verify", tok, nil, &out); err != nil {
-		return viewer{}, errNoViewer
+		// Only the core's refusal of the token is a sign-in problem. A core that can't be
+		// reached or fails (5xx) is the module's "can't reach the core", so an agent can
+		// tell an outage from a bad token.
+		var ce *coreError
+		if errors.As(err, &ce) && ce.Status < http.StatusInternalServerError {
+			return viewer{}, errNoViewer
+		}
+		return viewer{}, fmt.Errorf("documents: verify the context token: %w", err)
 	}
 	v := viewer{UserID: out.UserID, Roles: out.Roles, Token: tok}
 	if out.MatterID != nil {
