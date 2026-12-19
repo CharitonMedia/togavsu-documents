@@ -129,6 +129,9 @@ func (s *Server) layoutForms() http.Handler {
 		if back, err := url.Parse(r.PostForm.Get("back")); err == nil && back.Path != "" {
 			q := back.Query()
 			q.Set(modulekit.ContextParam, r.PostForm.Get(modulekit.ContextParam))
+			// The screen keeps its state (matter_id, the selected item); the last
+			// action's message is not shown again after a layout change.
+			q.Del("message")
 			back.RawQuery = q.Encode()
 			r.PostForm.Set("back", back.String())
 		}

@@ -32,9 +32,10 @@ func TestLayoutPagesHaveTemplates(t *testing.T) {
 func TestLayoutFallback(t *testing.T) {
 	core := httptest.NewServer(http.NotFoundHandler())
 	core.Close()
-	s := New(Config{Core: core.URL, Token: "tok"})
-	r := httptest.NewRequest(http.MethodGet, "/quick/new?context=ctx", nil)
-	sc, err := s.arrange(r, "quick", pageData{Context: "ctx", Data: map[string]any{"Q": "", "Matters": []coreMatter{}}})
+	ctx := fakeToken(t)
+	s := New(Config{Core: core.URL, Token: fakeToken(t)})
+	r := httptest.NewRequest(http.MethodGet, "/quick/new?context="+ctx, nil)
+	sc, err := s.arrange(r, "quick", pageData{Context: ctx, Data: map[string]any{"Q": "", "Matters": []coreMatter{}}})
 	if err != nil {
 		t.Fatal(err)
 	}
