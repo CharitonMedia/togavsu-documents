@@ -49,8 +49,8 @@ func TestManifestShape(t *testing.T) {
 			t.Errorf("manifest lacks %q", want)
 		}
 	}
-	if n := strings.Count(m, "  - scope: "); n != 11 {
-		t.Errorf("%d scopes, want 11", n)
+	if n := strings.Count(m, "  - scope: "); n != 13 {
+		t.Errorf("%d scopes, want 13", n)
 	}
 	if n := strings.Count(m, "required: false"); n != 2 {
 		t.Errorf("%d optional scopes, want 2 (editor:run, doc_tender:read)", n)

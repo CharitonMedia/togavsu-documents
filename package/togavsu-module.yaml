@@ -2,7 +2,7 @@
 # saves each result as a draft file on that matter.
 id: documents
 name: Documents and templates
-version: "1.1.1"
+version: "1.1.2"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-documents
 license: Same as Togavsu
@@ -38,6 +38,10 @@ permissions:
   - scope: doc_tender:read
     required: false
     reason: Offer a category hint per template and show Doc Tender status on generated drafts.
+  - scope: layouts:read
+    reason: Show each person's arrangement of the documents screens.
+  - scope: layouts:write
+    reason: Save each person's changes to how the documents screens are arranged.
 widgets:
   - id: drafts
     title: Generated drafts
@@ -99,6 +103,126 @@ search_scopes:
   - id: templates
     title: Templates
     path: /search
+# Screens each person arranges (PRD 8.6): panels in the order each screen draws them
+# before anyone changes it. layouts.go draws them in the viewer's order.
+layout_pages:
+  - id: templates
+    title: Templates
+    panels:
+      - id: search
+        title: Search
+      - id: actions
+        title: Actions
+      - id: templates
+        title: Templates
+      - id: packages
+        title: Packages
+      - id: components
+        title: Components
+  - id: template
+    title: Template
+    panels:
+      - id: summary
+        title: Template
+      - id: check
+        title: Check template
+      - id: questions
+        title: Questions
+      - id: details
+        title: Details
+      - id: versions
+        title: Versions
+  - id: package
+    title: Package
+    panels:
+      - id: summary
+        title: Package
+      - id: details
+        title: Details
+      - id: questions
+        title: Questions
+      - id: templates
+        title: Templates
+  - id: component
+    title: Component
+    panels:
+      - id: details
+        title: Details
+      - id: versions
+        title: Versions
+  - id: drafts
+    title: Generated drafts
+    panels:
+      - id: status
+        title: Show
+      - id: list
+        title: Drafts
+  - id: matter
+    title: Templates and downloads
+    panels:
+      - id: actions
+        title: Actions
+      - id: runs
+        title: Recent runs
+      - id: files
+        title: Files
+  - id: pick
+    title: New from template
+    panels:
+      - id: templates
+        title: Templates
+      - id: packages
+        title: Packages
+  - id: file
+    title: Version tools
+    panels:
+      - id: actions
+        title: Actions
+      - id: compare
+        title: Compare versions
+      - id: versions
+        title: Versions
+  - id: quick
+    title: Document from template
+    panels:
+      - id: find
+        title: Find a matter
+      - id: matters
+        title: Matters
+  - id: search
+    title: Template search
+    panels:
+      - id: find
+        title: Search
+      - id: results
+        title: Templates
+  - id: test-pick
+    title: Test with matter
+    panels:
+      - id: find
+        title: Find a matter
+      - id: matters
+        title: Matters
+  - id: assemble
+    title: Assemble
+    panels:
+      - id: summary
+        title: Templates
+      - id: options
+        title: Values to use
+      - id: generate
+        title: Fill in and generate
+  - id: test
+    title: Test with matter
+    panels:
+      - id: about
+        title: About the preview
+      - id: options
+        title: Values to use
+      - id: preview
+        title: Fill in and preview
+      - id: links
+        title: Go to
 help:
   heading: Documents and templates
   pages:
@@ -115,6 +239,7 @@ help:
         - **Edit body** opens the template in the editor. Each body save adds a version; the template page lists them newest first.
         - **Archive** takes a template, package, or component out of every picker; its file and history stay.
         - **Attorney profiles** and **Release**, both admin-only, are linked from the Templates tab.
+        - **Customize** at the top of each screen moves, hides, and shows its panels. Each person arranges screens the way they work; only you see your arrangement, and **Save as** keeps it under a name.
 
         Most of these actions are also JSON endpoints under `/m/documents/api/`, described at `/m/documents/api/openapi.json`; editing a body happens in the editor. See **Agent endpoints**.
     - id: tokens
@@ -204,6 +329,17 @@ help:
         - copyVersion copies a version as a new file, such as `Motion (from v2).docx`. compareVersions takes query parameters `a` and `b`, the two version numbers.
         - saveAttorney saves every profile field; a field left out is saved empty.
         - releaseFile works only on a trashed file the module holds, and needs `confirm_name` for a template or component body. Releasing a template or component takes it out of the library, and the files generated from it and their run history stay. Releasing a generated file or PDF takes it off its run. After release, the core can purge the trashed file.
+
+        Screen layouts: each person's arrangement of the documents screens. Anyone who can open a screen can arrange it, staff included. `page` is one of templates, template, package, component, drafts, matter, pick, file, quick, search, test-pick (the Test with matter picker), assemble (the form after a template or package is picked), or test (the Test with matter form after a matter is picked).
+
+        - getLayout (GET `layouts/{page}`) reads the arrangement: panels in order, saved setups and Reset choices.
+        - changeLayoutPanel (POST `layouts/{page}/panels/{panel}/{op}`) hides, shows or moves one panel. `op` is hide, show, up, down, side or main. The body can name `past`, the shown panel to move past.
+        - saveLayoutSetup (POST `layouts/{page}/setups`) saves the current arrangement with `name`; `default` set to true makes it the default.
+        - applyLayoutSetup, defaultLayoutSetup, renameLayoutSetup (with `name`) and overwriteLayoutSetup (POST `layouts/{page}/setups/{setup_id}/apply`, `/default`, `/rename`, `/overwrite`) open, make default, rename or replace a saved setup. deleteLayoutSetup (DELETE `layouts/{page}/setups/{setup_id}`) deletes one.
+        - resetLayout (POST `layouts/{page}/reset`) opens a Reset choice by `setup_id`; with none it opens the default setup, else the standard layout.
+        - setLayoutRole (POST `layouts/{page}/role-layout`) with `role` makes the current arrangement the starting layout for that role. Only admins can do this.
+        - Each answers the arrangement after the change. A full set of saved setups is 409, and so is a name another saved setup already has.
+        - Send an `Idempotency-Key` header with a change and a retry with the same key makes the change once.
 events: [file.updated, file.trashed]
 data:
   extends:

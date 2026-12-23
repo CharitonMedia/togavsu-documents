@@ -37,22 +37,24 @@
 {{range .Data}}<p><a href="{{link $c (print "/files/" .ID)}}">{{.Name}}</a></p>{{else}}<p>No files on this matter.</p>{{end}}
 {{template "foot" .}}{{end}}
 
-{{define "file"}}{{template "head" .}}
-{{$c := .Context}}{{$f := .Data}}
+{{define "file.actions"}}{{$c := .Context}}{{$f := .Data}}
 <p class="actions"><button type="button" data-editor="{{$f.FileID}}">Open in editor</button>
-<a href="{{link $c "/templates/new" "mode" "from_file" "file_id" $f.FileID}}">Save as template</a></p>
+<a href="{{link $c "/templates/new" "mode" "from_file" "file_id" $f.FileID}}">Save as template</a></p>{{end}}
+
+{{define "file.compare"}}{{$c := .Context}}{{$f := .Data}}
 <form method="get" action="{{prefix}}/files/{{$f.FileID}}/compare" class="row">{{template "ctx" $c}}
 <label>Compare <select name="a">{{range $f.Versions}}<option value="{{.Number}}">v{{.Number}}</option>{{end}}</select></label>
 <label>with <select name="b">{{range $f.Versions}}<option value="{{.Number}}">v{{.Number}}</option>{{end}}</select></label>
-<button>Compare</button></form>
+<button>Compare</button></form>{{end}}
+
+{{define "file.versions"}}{{$c := .Context}}{{$f := .Data}}
 <table><thead><tr><th>Version</th><th>How</th><th>Label and note</th><th></th></tr></thead><tbody>
 {{range $f.Versions}}<tr><td>v{{.Number}}{{if .Quarantined}} <span class="tag">Quarantined</span>{{end}}{{if not .Markdown}} <small>No Markdown copy yet</small>{{end}}</td><td>{{.How}}</td>
 <td><form method="post" action="{{prefix}}/api/files/{{$f.FileID}}/versions/{{.Number}}/note" class="inline">{{template "ctx" $c}}<input type="hidden" name="_return" value="/files/{{$f.FileID}}">
 {{$l := .Label}}<select name="label" aria-label="Label"><option value="">No label</option>{{range $k := list "sent" "signed" "filed" "reviewed" "other"}}<option{{if eq $k $l}} selected{{end}}>{{$k}}</option>{{end}}</select>
 <input name="note" value="{{.Note}}" aria-label="Note"><button>Save</button></form></td>
 <td><form method="post" action="{{prefix}}/api/files/{{$f.FileID}}/versions/{{.Number}}/copy" class="inline">{{template "ctx" $c}}<input type="hidden" name="_return" value="/files/{{$f.FileID}}"><button>Copy as new file</button></form></td></tr>
-{{end}}</tbody></table>
-{{template "foot" .}}{{end}}
+{{end}}</tbody></table>{{end}}
 
 {{define "compare"}}{{template "head" .}}
 {{$d := .Data}}

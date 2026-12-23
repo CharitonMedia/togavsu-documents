@@ -107,6 +107,7 @@ func (s *Server) routes() []route {
 	for i := range rs {
 		rs[i].handler = s.guard(rs[i].Admin, rs[i].h)
 	}
+	rs = append(rs, s.layoutRoutes()...)
 	rs = append(rs, route{Method: "GET", Path: "/api/openapi.json", Summary: "This document", handler: s.openapi},
 		route{Method: "GET", Path: "/api/{$}", Summary: "API index", handler: s.openapi})
 	return rs
@@ -137,6 +138,12 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, q := range rt.Query {
 			params = append(params, map[string]any{"name": q, "in": "query", "required": false, "schema": map[string]string{"type": "string"}})
+		}
+		if strings.HasPrefix(rt.Path, "/api/layouts/") && rt.Method != http.MethodGet {
+			// The core makes a layout change once per key; a retry with the same key gets
+			// the first answer back.
+			params = append(params, map[string]any{"name": "Idempotency-Key", "in": "header", "required": false, "schema": map[string]string{"type": "string"},
+				"description": "Sent on to the core: a retry with the same key makes the change once"})
 		}
 		op := map[string]any{"operationId": rt.Op, "summary": rt.Summary, "responses": map[string]any{"200": map[string]string{"description": "JSON"}}}
 		if hasBody(rt.Method) {

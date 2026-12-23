@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"mime"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/CharitonMedia/togavsu-documents/internal/modkit"
+	"github.com/CharitonMedia/togavsu/pkg/modulekit"
 	"github.com/CharitonMedia/togavsu/pkg/modulekit/forms"
 )
 
@@ -93,7 +95,14 @@ func (s *Server) viewer(r *http.Request) (viewer, error) {
 		MatterID *string  `json:"matter_id"`
 	}
 	if err := s.call(r.Context(), http.MethodPost, "/api/v1/modules/"+ID+"/context-tokens/verify", tok, nil, &out); err != nil {
-		return viewer{}, errNoViewer
+		// Only the core's refusal of the token is a sign-in problem. A core that can't be
+		// reached or fails (5xx) is the module's "can't reach the core", so an agent can
+		// tell an outage from a bad token.
+		var ce *coreError
+		if errors.As(err, &ce) && ce.Status < http.StatusInternalServerError {
+			return viewer{}, errNoViewer
+		}
+		return viewer{}, fmt.Errorf("documents: verify the context token: %w", err)
 	}
 	v := viewer{UserID: out.UserID, Roles: out.Roles, Token: tok}
 	if out.MatterID != nil {
@@ -310,6 +319,7 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{
 		return Prefix + p + "?" + q.Encode()
 	},
 	"prefix":    func() string { return Prefix },
+	"corecss":   func() string { return modulekit.CoreStylesheet },
 	"list":      func(v ...string) []string { return v },
 	"runs":      func(ctx string, rs []Run) map[string]any { return map[string]any{"Context": ctx, "Runs": rs} },
 	"date":      func(unix int64) string { return time.Unix(unix, 0).UTC().Format("Jan 2, 2006 15:04 UTC") },
@@ -372,4 +382,24 @@ type pageData struct {
 	Grants  grants
 	Data    any
 	Message string
+	// Screen is the arranged panels of a layout page (layouts.go); nil on other pages.
+	Screen *screen
+	// Shown holds the panels the viewer's layout shows, set while a layout page's
+	// panels are drawn; nil on other pages.
+	Shown map[string]bool
+}
+
+// Hides reports whether the viewer's layout hides any of panels on this layout page. A
+// form panel uses it to keep what it is about to submit in view: when the panel that
+// sets those values is hidden, the form lists them next to its button.
+func (p pageData) Hides(panels ...string) bool {
+	if p.Shown == nil {
+		return false
+	}
+	for _, id := range panels {
+		if !p.Shown[id] {
+			return true
+		}
+	}
+	return false
 }

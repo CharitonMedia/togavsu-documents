@@ -303,7 +303,8 @@ func TestPGDocumentsAccess(t *testing.T) {
 	e.want(e.do(http.MethodGet, "/api/library", "", nil), http.StatusUnauthorized)
 }
 
-var pathParamFill = strings.NewReplacer("{id}", zeroID, "{matter_id}", zeroID, "{file_id}", zeroID, "{number}", "1", "{user_id}", zeroID)
+var pathParamFill = strings.NewReplacer("{id}", zeroID, "{matter_id}", zeroID, "{file_id}", zeroID, "{number}", "1", "{user_id}", zeroID,
+	"{page}", "matter", "{panel}", "files", "{op}", "hide", "{setup_id}", zeroID)
 
 // Every page draws for an admin on the synthetic matter, so no page template has an
 // error that only shows at run time.

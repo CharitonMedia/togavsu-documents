@@ -128,9 +128,9 @@ func TestMODDOC01Install(t *testing.T) {
 	if len(gaps) > 0 {
 		t.Skip(strings.Join(gaps, "; "))
 	}
-	// All eleven scopes, firm:read and users:directory among them, are in the shipped
+	// All thirteen scopes, firm:read, users:directory and the two layout scopes among them, are in the shipped
 	// manifest, which installs once the core knows them.
-	if m, err = modulekit.ParseManifest(shipped(t)[modulekit.ManifestFile]); err != nil || len(m.Permissions) != 11 {
+	if m, err = modulekit.ParseManifest(shipped(t)[modulekit.ManifestFile]); err != nil || len(m.Permissions) != 13 {
 		t.Fatalf("%d scopes: %v", len(m.Permissions), err)
 	}
 }
