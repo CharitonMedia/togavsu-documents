@@ -105,42 +105,30 @@ func TestPGMODTPL11IdentifierFillsForFirm(t *testing.T) {
 	e.assertNowhere(testSSN)
 }
 
-// Walls: a contact the core hides is left out of its party, and a template using its
-// name stops naming it; a user outside a walled matter gets the module's 404 on the
-// assemble page, Generate, the test page and the preview.
-func TestPGValuesWalls(t *testing.T) {
+// A contact the core withholds is left out of its party, and a template using its name
+// stops naming it. Staff build values on any matter, the same as an attorney.
+func TestPGValuesHiddenContact(t *testing.T) {
 	e := newEnv(t)
 	e.valuesWorld()
 	att, staff := e.tok(e.attorney), e.tok(e.staff)
-	hidden := e.core.AddContact(fakecore.Contact{FullName: "Walled Placeholder", GivenName: "Walled", Hidden: true})
+	hidden := e.core.AddContact(fakecore.Contact{FullName: "Hidden Placeholder", GivenName: "Hidden", Hidden: true})
 	e.core.PartyRoles["witness"] = "Witness"
 	e.core.AddParty(fakecore.Party{MatterID: e.matter.ID, ContactID: hidden.ID, Role: "witness"})
 	tm := e.uploadTemplate(att, "Witness list", makeDOCX(t, para("{{ parties_by_role.witness[0].role_label }}: {{ parties_by_role.witness[0].full_name }}"), nil), nil)
 	r := e.generate(att, e.matter.ID, map[string]any{"template_id": tm.ID})
-	if r.Status != http.StatusUnprocessableEntity || !strings.Contains(r.str(), "parties_by_role.witness[0].full_name") || strings.Contains(r.str(), "Walled Placeholder") {
+	if r.Status != http.StatusUnprocessableEntity || !strings.Contains(r.str(), "parties_by_role.witness[0].full_name") || strings.Contains(r.str(), "Hidden Placeholder") {
 		t.Fatalf("hidden contact: %d %s", r.Status, r.Body)
 	}
 
-	walled := e.core.AddMatter(fakecore.Matter{Number: "2026-0002", Name: "Walled v. Placeholder", PracticeAreaID: e.family, Wall: []string{e.attorney.ID}})
-	e.core.AddParty(fakecore.Party{MatterID: walled.ID, ContactID: e.avery.ID, Role: "client", Primary: true})
+	second := e.core.AddMatter(fakecore.Matter{Number: "2026-0002", Name: "Second v. Placeholder", PracticeAreaID: e.family})
+	e.core.AddParty(fakecore.Party{MatterID: second.ID, ContactID: e.avery.ID, Role: "client", Primary: true})
 	plain := e.uploadTemplate(att, "Plain", makeDOCX(t, para("{{ matter.name }} {{ client.full_name }}"), nil), nil)
-	for _, c := range []resp{
-		e.page("/matter/new?matter_id="+walled.ID+"&template_id="+plain.ID, staff),
-		e.generate(staff, walled.ID, map[string]any{"template_id": plain.ID}),
-		e.page("/templates/"+plain.ID+"/test?matter_id="+walled.ID, staff),
-		e.do(http.MethodPost, "/api/templates/"+plain.ID+"/test", staff, map[string]any{"matter_id": walled.ID}),
-	} {
-		if c.Status != http.StatusNotFound || strings.Contains(c.str(), "Walled v. Placeholder") {
-			t.Fatalf("outside the wall: %d %s", c.Status, c.Body)
-		}
+	if pg := e.page("/templates/"+plain.ID+"/test", staff); !strings.Contains(pg.str(), "Second v. Placeholder") {
+		t.Fatalf("the test page leaves out a matter:\n%s", pg.Body)
 	}
-	if pg := e.page("/templates/"+plain.ID+"/test", staff); strings.Contains(pg.str(), "Walled v. Placeholder") {
-		t.Fatal("the test page lists a walled matter")
-	}
-	// Inside the wall it works.
-	pr := e.do(http.MethodPost, "/api/templates/"+plain.ID+"/test", att, map[string]any{"matter_id": walled.ID})
-	if pr.Status != http.StatusOK || !strings.Contains(docText(t, pr.Body, documentPart), "Walled v. Placeholder Avery Sample") {
-		t.Fatalf("inside the wall: %d", pr.Status)
+	pr := e.do(http.MethodPost, "/api/templates/"+plain.ID+"/test", staff, map[string]any{"matter_id": second.ID})
+	if pr.Status != http.StatusOK || !strings.Contains(docText(t, pr.Body, documentPart), "Second v. Placeholder Avery Sample") {
+		t.Fatalf("staff preview: %d", pr.Status)
 	}
 }
 

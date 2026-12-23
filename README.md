@@ -69,7 +69,7 @@ On a matter, open **Version tools** and pick a file. Anyone who can edit that fi
 
 Admins keep each attorney's bar number, bar state, courtesy title, and signature line under **Templates > Attorney profiles**. Togavsu fills `{{attorney_courtesy_name}}` only when an admin typed a title. With none, staff type the title and last name, such as "Ms. Avery," on the form.
 
-Only admins open **Attorney profiles** and **Release** (below). Accountant and client sign-ins get no module pages at all, and a staff member walled off a matter sees none of its drafts.
+Only admins open **Attorney profiles** and **Release** (below). Accountant and client sign-ins get no module pages at all. Staff see every matter's drafts.
 
 ## What templates can't do
 
@@ -87,7 +87,7 @@ An admin removes the module by typing `documents` under **Remove** on the **Docu
 
 ## For developers
 
-The full specification is [docs/SPEC.md](docs/SPEC.md). `/m/documents/api/openapi.json` lists the JSON endpoints the page forms post to. A call made with a user's context token sees only what that user could see, walls included.
+The full specification is [docs/SPEC.md](docs/SPEC.md). `/m/documents/api/openapi.json` lists the JSON endpoints the page forms post to. A call made with a user's context token sees only what that user could see.
 
 ```
 go vet ./...

@@ -364,8 +364,8 @@ func TestPGDocumentsPagesDraw(t *testing.T) {
 	}
 }
 
-// A trashed generated file whose file.trashed event never reached the module (the core
-// withholds events about a walled matter, and a down module misses them) still shows on
+// A trashed generated file whose file.trashed event never reached the module (a down
+// module misses them) still shows on
 // the Release page, so the admin can release it and the core can purge it. A restored
 // draft comes back to the Drafts tab, and Retry PDF follows the live trash state.
 func TestPGDocumentsTrashWithoutEvents(t *testing.T) {

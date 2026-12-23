@@ -35,13 +35,13 @@ func draftIDs(ds []Draft) []string {
 func TestPGDocumentsDrafts(t *testing.T) {
 	e := newEnv(t)
 	att := e.tok(e.attorney)
-	walled := e.core.AddMatter(fakecore.Matter{Number: "2026-0002", Name: "Walled v. Matter", PracticeAreaID: e.family, Wall: []string{e.attorney.ID, e.admin.ID}})
+	second := e.core.AddMatter(fakecore.Matter{Number: "2026-0002", Name: "Second v. Matter", PracticeAreaID: e.family})
 	tm := e.uploadTemplate(att, "Letter", makeDOCX(t, para("{{matter_number}}"), nil), nil)
 	var open, closed Run
 	r := e.generate(att, e.matter.ID, map[string]any{"template_id": tm.ID})
 	e.want(r, http.StatusCreated)
 	r.json(t, &open)
-	r = e.generate(att, walled.ID, map[string]any{"template_id": tm.ID})
+	r = e.generate(att, second.ID, map[string]any{"template_id": tm.ID})
 	e.want(r, http.StatusCreated)
 	r.json(t, &closed)
 
@@ -70,25 +70,17 @@ func TestPGDocumentsDrafts(t *testing.T) {
 		t.Fatalf("after draft %v", got)
 	}
 
-	// 26: staff off the wall sees none of the walled matter's drafts, and its pages 404.
+	// 26: staff sees every matter's drafts in the tab and the widget.
 	staff := e.tok(e.staff)
-	if got := draftIDs(e.drafts(staff, "")); len(got) != 1 || got[0] != open.FileIDs[0] {
+	if got := draftIDs(e.drafts(staff, "")); len(got) != 2 {
 		t.Fatalf("staff drafts %v", got)
 	}
 	w := e.page("/widget/drafts", staff)
-	if w.Status != 200 || strings.Contains(w.str(), walled.ID) {
-		t.Fatalf("widget shows the walled matter:\n%s", w.Body)
+	if w.Status != 200 || !strings.Contains(w.str(), second.ID) || !strings.Contains(w.str(), e.matter.ID) {
+		t.Fatalf("staff widget:\n%s", w.Body)
 	}
-	for _, p := range []string{"/matter", "/matter/new", "/matter/download", "/matter/versions", "/matter/recent", "/drafts"} {
-		if r := e.page(p+"?matter_id="+walled.ID, staff); r.Status != http.StatusNotFound {
-			t.Errorf("%s on the walled matter: %d", p, r.Status)
-		}
-	}
-	if r := e.do(http.MethodPost, "/api/matters/"+walled.ID+"/generate", staff, map[string]any{"template_id": tm.ID}); r.Status != http.StatusNotFound {
-		t.Errorf("generate on the walled matter: %d", r.Status)
-	}
-	if r := e.do(http.MethodPost, "/api/drafts/"+closed.FileIDs[0]+"/status", staff, map[string]string{"status": "final"}); r.Status != http.StatusNotFound {
-		t.Errorf("status write on the walled draft: %d", r.Status)
+	if tab := e.page("/drafts?matter_id="+second.ID, staff); tab.Status != 200 || !strings.Contains(tab.str(), closed.FileIDs[0]) {
+		t.Fatalf("staff drafts tab: %d\n%s", tab.Status, tab.Body)
 	}
 
 	// 27: the widget's click-through names the drafts tab with matter_id, and the tab
