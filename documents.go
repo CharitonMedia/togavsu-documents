@@ -24,7 +24,7 @@ import (
 const ID = "documents"
 
 // Version is the module version from the manifest.
-const Version = "1.1.2"
+const Version = "1.2.0"
 
 // Prefix is where the core serves the module's pages (PRD 9.4).
 const Prefix = "/m/" + ID
@@ -86,13 +86,16 @@ func New(c Config) *Server {
 	return &Server{c: c}
 }
 
-// Handler serves every page, JSON endpoint and the event webhook.
+// Handler serves every page, JSON endpoint, the event webhook and the contract the
+// module provides. The webhook and the contract are for the core, not for a person, so
+// they are outside routes() and the public API document.
 func (s *Server) Handler() http.Handler {
 	m := http.NewServeMux()
 	for _, rt := range s.routes() {
 		m.HandleFunc(rt.Method+" "+rt.Path, rt.handler)
 	}
 	m.HandleFunc("POST /events", s.events)
+	m.HandleFunc("POST /contracts/"+genContract+"/{op}", s.contract)
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
 	m.HandleFunc("GET /static/{name}", s.static)
 	m.Handle("POST /layout/", s.layoutForms())

@@ -14,7 +14,7 @@ import (
 // moduleTables is every table and view of the spec's section 4.
 var moduleTables = []string{"templates", "template_practice_areas", "components", "template_slots", "packages", "package_practice_areas",
 	"package_templates", "generation_runs", "generated_files", "bulk_downloads", "bulk_download_items", "version_notes", "version_copies",
-	"attorney_profiles", "received_events", "generated_documents"}
+	"attorney_profiles", "received_events", "generated_documents", "contract_requests"}
 
 type permission struct {
 	Scope    string `json:"scope"`
@@ -128,9 +128,9 @@ func TestMODDOC01Install(t *testing.T) {
 	if len(gaps) > 0 {
 		t.Skip(strings.Join(gaps, "; "))
 	}
-	// All thirteen scopes, firm:read, users:directory and the two layout scopes among them, are in the shipped
+	// All fourteen scopes, firm:read, users:directory, the two layout scopes and contracts:provide among them, are in the shipped
 	// manifest, which installs once the core knows them.
-	if m, err = modulekit.ParseManifest(shipped(t)[modulekit.ManifestFile]); err != nil || len(m.Permissions) != 13 {
+	if m, err = modulekit.ParseManifest(shipped(t)[modulekit.ManifestFile]); err != nil || len(m.Permissions) != 14 {
 		t.Fatalf("%d scopes: %v", len(m.Permissions), err)
 	}
 }
