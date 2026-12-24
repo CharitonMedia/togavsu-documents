@@ -35,6 +35,9 @@ type generateInput struct {
 	// answers are the questions' answers, read for this run only (PRD 12.6): JSON
 	// "answers" or the form's answers.<name> inputs. They are never stored.
 	answers answerInput
+	// runID is the run's id when the caller chose it before the run: a contract call
+	// records it against the request first (contract.go). Empty means a new id.
+	runID string
 }
 
 // answerInput is how the answers arrived.
@@ -387,6 +390,9 @@ type Run struct {
 
 	// principal is the chosen client's contact id, recorded on the run row.
 	principal string
+	// arrivalNames are the names the core published the run's files under, in the order
+	// of FileIDs. They are set by the run that made the files, not read back.
+	arrivalNames []string
 }
 
 // saveFailed records a failed run: names only, never values.
@@ -509,6 +515,7 @@ VALUES ($1, $2, $3, $4, $5, 'draft', $6)`, f.ID, run.ID, outs[i].p.T.ID, outs[i]
 			return run, err
 		}
 		run.FileIDs = append(run.FileIDs, f.ID)
+		run.arrivalNames = append(run.arrivalNames, fileName(f))
 	}
 	if err := tx.Commit(); err != nil {
 		return run, err
@@ -553,6 +560,15 @@ VALUES ($1, $2, $3, $4, $5, 'draft', $6)`, f.ID, run.ID, outs[i].p.T.ID, outs[i]
 		}
 	}
 	return run, nil
+}
+
+// fileName is a core file's name with its extension.
+func fileName(f coreFile) string {
+	ext := strings.TrimPrefix(f.Extension, ".")
+	if ext == "" || strings.HasSuffix(strings.ToLower(f.Name), "."+strings.ToLower(ext)) {
+		return f.Name
+	}
+	return f.Name + "." + ext
 }
 
 // failRun records a run that failed after the form passed, naming the template and the

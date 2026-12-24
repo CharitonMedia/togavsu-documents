@@ -2,7 +2,7 @@
 # saves each result as a draft file on that matter.
 id: documents
 name: Documents and templates
-version: "1.1.2"
+version: "1.2.0"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-documents
 license: Same as Togavsu
@@ -42,6 +42,16 @@ permissions:
     reason: Show each person's arrangement of the documents screens.
   - scope: layouts:write
     reason: Save each person's changes to how the documents screens are arranged.
+  - scope: contracts:provide
+    required: false
+    reason: Let Workflows generate documents from the firm's templates.
+provides:
+  - contract: documents.generate.v1
+    operations:
+      - name: generate
+        path: /contracts/documents.generate.v1/generate
+      - name: list_templates
+        path: /contracts/documents.generate.v1/list_templates
 widgets:
   - id: drafts
     title: Generated drafts
@@ -274,6 +284,8 @@ help:
         2. The form shows each token, its value, and where it came from. Type a value for each token it couldn't fill. With two clients on the matter, pick which client fills the client tokens. The template's questions follow the tokens; answers are used for this run only and never stored.
         3. **Generate** makes new draft files on the matter. A package publishes all of its documents or none of them.
         4. Find them on **Generated drafts**: **Open in editor**, **Mark final**, or under the **Final** filter, **Mark draft**. With PDF output, a failed PDF shows **Retry PDF** on the run.
+
+        Workflows can generate from these templates too, once an admin links the two modules on the Modules page. A document a workflow makes is a draft on the matter like any other, made as the person who ran the step.
     - id: zip
       title: Download files as a zip
       keywords: [zip, bulk, download]
