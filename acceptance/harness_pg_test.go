@@ -40,6 +40,15 @@ type kit struct {
 	signed     []byte
 	priv       ed25519.PrivateKey
 	cutArchive atomic.Bool
+	// served is the module's latest deployment in this process, for the calls a test
+	// makes straight to the module as the core would (contract_pg_test.go).
+	served atomic.Pointer[served]
+}
+
+// served is one deployment of the module: its handler and its webhook secret.
+type served struct {
+	handler http.Handler
+	secret  string
 }
 
 type syncBuffer struct {
@@ -72,8 +81,10 @@ func newKit(t *testing.T) *kit {
 	})
 	c.Serve(documents.ID, func(m coretest.Module) http.Handler {
 		client := &http.Client{Transport: archiveTransport{k: k}}
-		return documents.New(documents.Config{Core: m.CoreURL, Token: m.Token, WebhookSecret: m.WebhookSecret, DB: m.DB,
+		h := documents.New(documents.Config{Core: m.CoreURL, Token: m.Token, WebhookSecret: m.WebhookSecret, DB: m.DB,
 			HTTP: client, SkewSeconds: 300, Log: log.New(k.logs, "", 0)}).Handler()
+		k.served.Store(&served{handler: h, secret: m.WebhookSecret})
+		return h
 	})
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {

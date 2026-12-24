@@ -15,6 +15,9 @@ import (
 func (s *Server) renderRun(ctx context.Context, v viewer, matterID string, in generateInput, record bool) (*Run, []rendered, error) {
 	run := &Run{ID: s.id(), MatterID: matterID, TemplateID: in.TemplateID, PackageID: in.PackageID, StartedAt: s.now(),
 		ManualTokens: []string{}, ErrorReport: []Missing{}, FileIDs: []string{}, PDFFileIDs: []string{}}
+	if in.runID != "" {
+		run.ID = in.runID
+	}
 	a, items, res, err := s.assembly(ctx, v, matterID, in, false)
 	if errors.Is(err, errChooseClient) {
 		return nil, nil, unprocessable(errChooseClient.Error(), map[string]any{"code": "client_choice_required", "clients": a.Clients})

@@ -81,6 +81,16 @@ permissions:
     reason: Show each person's arrangement of the documents screens.
   - scope: layouts:write
     reason: Save each person's changes to how the documents screens are arranged.
+  - scope: contracts:provide
+    required: false
+    reason: Let Workflows generate documents from the firm's templates.
+provides:
+  - contract: documents.generate.v1
+    operations:
+      - name: generate
+        path: /contracts/documents.generate.v1/generate
+      - name: list_templates
+        path: /contracts/documents.generate.v1/list_templates
 widgets:
   - id: drafts
     title: Generated drafts
@@ -277,6 +287,10 @@ Schema `mod_documents`, created by the core at install. Ids are UUIDv7 text, as 
 
 - View `generated_documents`: `generated_files` joined to `templates`, columns `file_id`, `template_id`, `template_name`, `run_id`, `template_version_number`. Published for other modules (the signing module reads it to find generated fee agreements) under `views:documents.generated_documents:read`.
 
+**0008_contract_requests.sql**
+
+- `contract_requests`: `consumer` (the calling module's id); `request_id`; `run_id` (the run made for the request, chosen before the run starts); `matter_id`; `template_id`; `created_at`; PK (`consumer`, `request_id`). One row per request another module made through `documents.generate.v1` (section 7.12). It holds ids only: the values sent with a request are never stored.
+
 Extension tables `generated` (file) and `attorney` (user) are read through `include=`, for example `GET /api/v1/files?matter_id={id}&include=documents.generated`, so the core applies roles to module rows. The module declares no custom fields.
 
 ## 5. Core API calls
@@ -338,7 +352,7 @@ All criteria run on synthetic data: firm "Example Law LLC", attorney "Jordan Tes
 
 Install, update and uninstall follow PRD 9.3 and 9.9 with no module-specific steps.
 
-- **MOD-DOC-01** The signed package installs on a core with CC-1 to CC-6; the core creates `mod_documents` with every table and view in section 4 and lists all thirteen scopes with their reasons. Declining a required scope cancels the install.
+- **MOD-DOC-01** The signed package installs on a core with CC-1 to CC-6; the core creates `mod_documents` with every table and view in section 4 and lists all fourteen scopes with their reasons. Declining a required scope cancels the install.
 - **MOD-DOC-02** Declining `editor:run` installs the module; the `docx_and_pdf` output choice shows "Needs the editor permission" and can't be picked. Declining `doc_tender:read` hides the category hint and the Doc Tender status line.
 
 ### 7.2 Template and component library
@@ -475,6 +489,39 @@ Module rows point at files with `ON DELETE RESTRICT`, so the core refuses to pur
 - **MOD-DOC-38** Accountant and client viewers get 404 on every module page and endpoint, and the widget isn't offered to them.
 - **MOD-DOC-39** Uninstall with keep data leaves `mod_documents` locked and a reinstall reads it; delete data drops it after a backup and typed confirmation (PRD 9.9). Library and generated files stay in the core.
 
+### 7.12 Generating for another module
+
+Documents provides the contract `documents.generate.v1`, so Workflows can make a document from one of the firm's templates. The wire format, the refusal codes and the rule for repeats are in [docs/contracts/documents.generate.v1.md](contracts/documents.generate.v1.md). The optional permission `contracts:provide` allows it; without it the core refuses to link the two modules, and nothing else in Documents changes.
+
+The core forwards a consumer's call to `POST /contracts/documents.generate.v1/{operation}`, signed with this module's webhook secret. The route is for the core, so it isn't in the public API document. A call is answered 401 unless the signature is good, the signed sender is the consuming module and not `core`, the sender matches `X-Togavsu-Contract-Consumer`, and `X-Togavsu-Contract` names this contract. Every other answer is HTTP 200.
+
+Both operations need the context token of a firm user (admin, attorney or staff), which the core forwards. That person is the author of the document. There is no generation without a person.
+
+- `list_templates` returns the active templates by name.
+- `generate` runs one template on one matter through the same generator as the Documents screen (section 7.4): the same checks, the same draft on the matter, the same `documents.generated` timeline event, and the DOCX and PDF output when the template asks for it. The answer names the DOCX only. A failed PDF is still a success.
+
+The matter is read as the person before anything else, repeats included, so a repeat never tells someone about a matter they can't open.
+
+When the matter can't fill every value, the answer is `missing_input` with the full list to send next time: the client choice when the matter has more than one client, each token the matter can't fill, and each of the template's questions. A template with a required repeating group is `unsupported`, because only the Documents screen can collect a list. Values arrive in `inputs`, are used for the one run, and are never stored or logged, as on the Documents screen.
+
+Repeats use `contract_requests`. Before a run starts, the module records the request's `consumer` and `request_id` with the id the run will have.
+
+- A repeat of a request whose run succeeded, with or without its PDF, gets the first result. The file's name is read from the core at that moment.
+- A repeat for a different matter or template is `invalid_input`.
+- A repeat while the first call is still running is `unavailable`.
+- A request whose run failed, or that has no run after ten minutes, is taken over by the next call.
+- A refused request leaves no row, so the same `request_id` can be sent again with new values. Once the core has published the file the row stays, whatever fails after.
+- A run goes on for up to five minutes after the caller hangs up.
+
+One limit: if the server stops between the core publishing the file and the module recording the run, a repeat more than ten minutes later makes a second draft. The core doesn't report the first one back. Both stay drafts that staff can see.
+
+- **MOD-DOC-40** The core links a consumer to Documents once `contracts:provide` is approved and refuses before. An unsigned call, a call signed as `core`, and a call whose consumer header doesn't match the signature each get 401.
+- **MOD-DOC-41** A staff user and an attorney each generate a document through the contract: one draft on the matter and one `documents.generated` event, authored by that person. A call with no person, or from a client, is `not_allowed` and makes no run and no file.
+- **MOD-DOC-42** A matter the person can't open and an unknown template are `not_found`; an archived template is `template_archived`; a required repeating group is `unsupported`.
+- **MOD-DOC-43** An unfilled token is `missing_input` naming it and publishes nothing; the same `request_id` with the value then succeeds. With two clients, one answer lists the client choice and the other missing values. A choice question comes back with its options, and a yes or no question takes "yes". A sent value appears in no module table, module log line or core event.
+- **MOD-DOC-44** The same `request_id` sent twice, or twice at once, makes one run and one file and returns the same ids. For another matter it is `invalid_input`. A request with no run is taken over once it is ten minutes old and answers `unavailable` before that.
+- **MOD-DOC-45** `list_templates` leaves out archived templates.
+
 ## 8. Tests
 
 All tests run in the existing "Core tests" CI job (`go test ./...` against real Postgres through `TOGAVSU_TEST_DATABASE_URL`, with the wordcraft-cli build that job already extracts). No test reads real client data.
@@ -520,6 +567,7 @@ modules/documents/
   versions.go               notes, compare, copy, save as template
   attorneys.go              attorney profiles
   events.go                 webhook, Release
+  contract.go               documents.generate.v1 for other modules: sender check, repeats, missing values
   pages/                    html/template files and one CSS file, no external assets
   package/togavsu-module.yaml
   package/migrations/0001_library.sql to 0006_views.sql
