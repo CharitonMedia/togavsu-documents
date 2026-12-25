@@ -74,6 +74,7 @@ func TestMODDOC15to20Generate(t *testing.T) {
 	k := installed(t)
 	k.needsGeneration()
 	w := k.world()
+	// An older caller still sends attorney_only with the template. It is ignored.
 	tm := k.template(coretest.Attorney, "School letter", docx(para("Dear {{client_full_name}},")+para("Re: {{school_name}}")+para("{{document_title}}")),
 		map[string]string{"attorney_only": "true"})
 
@@ -110,7 +111,7 @@ func TestMODDOC15to20Generate(t *testing.T) {
 	}
 	k.want(k.coreJSON(coretest.Attorney, "/api/v1/files/"+run.FileIDs[0], &f), http.StatusOK)
 	if f.MatterID == nil || *f.MatterID != w.Matter || f.ContactID != nil || f.Status == nil || *f.Status != "draft" || f.Origin != "firm" ||
-		f.SharedWithClient || !f.AttorneyOnly || f.Source != documents.ID {
+		f.SharedWithClient || f.AttorneyOnly || f.Source != documents.ID {
 		t.Fatalf("draft %+v", f)
 	}
 	inc := k.coreJSON(coretest.Attorney, "/api/v1/files?matter_id="+w.Matter+"&include=documents.generated", nil)
@@ -312,5 +313,68 @@ func TestMODDOC23Package(t *testing.T) {
 	}
 	if n := k.Count(`SELECT count(*) FROM core.events WHERE action = 'documents.generated' AND summary = 'Generated 3 documents from package Estate plan'`); n != 1 {
 		t.Fatalf("%d package events", n)
+	}
+}
+
+// A generated draft is not shared with the client, whatever an older caller sent with
+// the template: the client on the matter can't open it, by its record, its versions or
+// its bytes, until someone at the firm turns on Share with Client. The template has no
+// firm-only setting any more, in the API, on the pages or in the module's table.
+func TestGeneratedDraftUnsharedUntilShared(t *testing.T) {
+	k := installed(t)
+	k.needsGeneration()
+	if n := k.moduleCount(`SELECT count(*) FROM pg_attribute WHERE attrelid = 'templates'::regclass AND attname = 'attorney_only' AND NOT attisdropped`); n != 0 {
+		t.Fatal("templates.attorney_only is still there")
+	}
+	tm := k.template(coretest.Attorney, "Client letter", docx(para("{{matter_number}}")), map[string]string{"attorney_only": "true"})
+	got := k.want(k.do(coretest.Attorney, "GET", "/api/templates/"+tm.ID, "", nil), http.StatusOK)
+	if !strings.Contains(got.Body, tm.ID) || strings.Contains(got.Body, "attorney_only") {
+		t.Fatalf("template %s", got.Body)
+	}
+	for _, p := range []string{"/templates", "/templates/" + tm.ID, "/templates/new"} {
+		pg := k.want(k.do(coretest.Attorney, "GET", p, "", nil), http.StatusOK)
+		if low := strings.ToLower(pg.Body); strings.Contains(low, "firm only") || strings.Contains(low, "attorney_only") {
+			t.Errorf("%s still shows a firm-only control", p)
+		}
+	}
+
+	// The open matter's client party is the contact the client user signs in as.
+	var run documents.Run
+	k.decode(k.want(k.generate(coretest.Attorney, k.Open, map[string]any{"template_id": tm.ID}), http.StatusCreated), &run)
+	if run.Outcome != "succeeded" || run.FileCount != 1 {
+		t.Fatalf("run %+v", run)
+	}
+	id := run.FileIDs[0]
+	var f struct {
+		MatterID         *string `json:"matter_id"`
+		SharedWithClient bool    `json:"shared_with_client"`
+		AttorneyOnly     bool    `json:"attorney_only"`
+		CurrentVersionID string  `json:"current_version_id"`
+	}
+	k.want(k.coreJSON(coretest.Attorney, "/api/v1/files/"+id, &f), http.StatusOK)
+	if f.MatterID == nil || *f.MatterID != k.Open || f.SharedWithClient || f.AttorneyOnly || f.CurrentVersionID == "" {
+		t.Fatalf("draft %+v", f)
+	}
+	reads := []string{"/api/v1/files/" + id, "/api/v1/files/" + id + "/versions", "/api/v1/files/" + id + "/versions/" + f.CurrentVersionID + "/download"}
+
+	// Unshared: the client can't open it.
+	for _, p := range reads {
+		if r := k.Client.Do("GET", p, nil); r.Code != http.StatusNotFound && r.Code != http.StatusForbidden {
+			t.Errorf("client GET %s before sharing: %d", p, r.Code)
+		}
+	}
+
+	// Someone at the firm turns on Share with Client; now the client can open it.
+	k.Attorney.Must(http.StatusOK, "PATCH", "/api/v1/files/"+id, map[string]any{"shared_with_client": true})
+	for _, p := range reads {
+		if r := k.Client.Do("GET", p, nil); r.Code != http.StatusOK {
+			t.Errorf("client GET %s after sharing: %d %s", p, r.Code, r.Body)
+		}
+	}
+
+	// Turning it off again closes the draft to the client.
+	k.Attorney.Must(http.StatusOK, "PATCH", "/api/v1/files/"+id, map[string]any{"shared_with_client": false})
+	if r := k.Client.Do("GET", "/api/v1/files/"+id, nil); r.Code != http.StatusNotFound && r.Code != http.StatusForbidden {
+		t.Errorf("client GET after unsharing: %d", r.Code)
 	}
 }

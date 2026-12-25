@@ -481,8 +481,7 @@ func (s *Server) generate(ctx context.Context, v viewer, matterID string, in gen
 		Items []map[string]any `json:"items"`
 	}
 	for _, o := range outs {
-		bulk.Items = append(bulk.Items, map[string]any{"upload_id": o.up, "matter_id": matterID, "name": o.name,
-			"attorney_only": o.p.T.AttorneyOnly, "shared_with_client": false})
+		bulk.Items = append(bulk.Items, map[string]any{"upload_id": o.up, "matter_id": matterID, "name": o.name, "shared_with_client": false})
 	}
 	var published struct {
 		Data []coreFile `json:"data"`

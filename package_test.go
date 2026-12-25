@@ -35,7 +35,7 @@ func TestPackageFiles(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	want := "migrations/0001_library.sql migrations/0002_generation.sql migrations/0003_downloads.sql migrations/0004_versions.sql migrations/0005_profiles_events.sql migrations/0006_views.sql migrations/0007_questions.sql migrations/0008_contract_requests.sql pending.yaml togavsu-module.yaml"
+	want := "migrations/0001_library.sql migrations/0002_generation.sql migrations/0003_downloads.sql migrations/0004_versions.sql migrations/0005_profiles_events.sql migrations/0006_views.sql migrations/0007_questions.sql migrations/0008_contract_requests.sql migrations/0009_drop_template_attorney_only.sql pending.yaml togavsu-module.yaml"
 	if got := strings.Join(names, " "); got != want {
 		t.Fatalf("package files:\n%s\nwant\n%s", got, want)
 	}
@@ -97,9 +97,9 @@ func TestManifestPathsServed(t *testing.T) {
 	}
 }
 
-// Migrations follow the module rules the core enforces at install: only CREATE TABLE,
-// CREATE INDEX and CREATE VIEW, and every foreign key to a core table is ON DELETE
-// RESTRICT.
+// Migrations follow the module rules the core enforces at install: CREATE TABLE, CREATE
+// INDEX and CREATE VIEW, a column dropped from one of the module's own tables, and
+// every foreign key to a core table is ON DELETE RESTRICT.
 func TestMigrationRules(t *testing.T) {
 	files, _ := Files()
 	coreFK := regexp.MustCompile(`REFERENCES core\.[a-z_]+ \(id\)( ON DELETE [A-Z ]+)?`)
@@ -119,7 +119,7 @@ func TestMigrationRules(t *testing.T) {
 			if st == "" {
 				continue
 			}
-			if !regexp.MustCompile(`^CREATE (TABLE|INDEX|UNIQUE INDEX|VIEW) `).MatchString(st) {
+			if !regexp.MustCompile(`^(CREATE (TABLE|INDEX|UNIQUE INDEX|VIEW) |ALTER TABLE [a-z_]+ DROP COLUMN [a-z_]+$)`).MatchString(st) {
 				t.Errorf("%s: statement %q", name, st[:min(40, len(st))])
 			}
 		}

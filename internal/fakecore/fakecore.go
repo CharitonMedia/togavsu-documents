@@ -283,6 +283,8 @@ type Core struct {
 	Downloads     []string
 	BulkCalls     int
 	ChunkSize     int
+	// BulkItems holds every item sent to files:bulk, as the caller sent it.
+	BulkItems []map[string]any
 	// FailConvert makes convertFile fail; CutArchive cuts the zip stream halfway.
 	FailConvert bool
 	CutArchive  bool
@@ -1368,6 +1370,7 @@ func (c *Core) bulk(q *req) (int, any, []byte, error) {
 	if err := q.decode(&in); err != nil {
 		return 0, nil, nil, err
 	}
+	c.BulkItems = append(c.BulkItems, in.Items...)
 	for _, it := range in.Items {
 		upID, _ := it["upload_id"].(string)
 		if up, ok := c.uploads[upID]; !ok || !up.Done {
