@@ -255,7 +255,7 @@ Schema `mod_documents`, created by the core at install. Ids are UUIDv7 text, as 
 
 **0001_library.sql**
 
-- `templates`: `id` PK; `slug` unique; `name`; `doc_class` (`pleading`, `letter`, `estate`, `other`); `topics TEXT[]`; `description`; `body_file_id` NOT NULL unique, FK core.files; `output` (`docx`, `docx_and_pdf`); `attorney_only BOOLEAN` (outputs inherit the firm-only flag, which keeps them from clients. The core decides whether staff can read them); `category_id TEXT NULL` (a Doc Tender category id, a hint only; categories aren't a linkable core record); `status` (`active`, `archived`); `created_by` FK core.users; `created_at`; `updated_at`.
+- `templates`: `id` PK; `slug` unique; `name`; `doc_class` (`pleading`, `letter`, `estate`, `other`); `topics TEXT[]`; `description`; `body_file_id` NOT NULL unique, FK core.files; `output` (`docx`, `docx_and_pdf`); `category_id TEXT NULL` (a Doc Tender category id, a hint only; categories aren't a linkable core record); `status` (`active`, `archived`); `created_by` FK core.users; `created_at`; `updated_at`.
 - `template_practice_areas`: `template_id` FK templates, `practice_area_id` FK core.practice_areas; PK both. No rows means every practice area.
 - `components`: `id` PK; `slug` unique; `name`; `category` (`caption`, `signature`, `certificate`, `letterhead`, `other`); `description`; `body_file_id` NOT NULL unique, FK core.files; `status`; `created_by` FK core.users; `created_at`; `updated_at`.
 - `template_slots`: `template_id` FK templates, `slot` (lower-case name), `component_id` FK components; PK (`template_id`, `slot`).
@@ -290,6 +290,10 @@ Schema `mod_documents`, created by the core at install. Ids are UUIDv7 text, as 
 **0008_contract_requests.sql**
 
 - `contract_requests`: `consumer` (the calling module's id); `request_id`; `run_id` (the run made for the request, chosen before the run starts); `matter_id`; `template_id`; `created_at`; PK (`consumer`, `request_id`). One row per request another module made through `documents.generate.v1` (section 7.12). It holds ids only: the values sent with a request are never stored.
+
+**0009_drop_template_attorney_only.sql**
+
+- Drops `templates.attorney_only`. A template has no firm-only setting: every draft is published with `shared_with_client` false, and the core's Share with Client switch on the file is the only control over what a client sees. A template that had the mark keeps everything else. Files generated before the update keep the `attorney_only` value the core holds for them.
 
 Extension tables `generated` (file) and `attorney` (user) are read through `include=`, for example `GET /api/v1/files?matter_id={id}&include=documents.generated`, so the core applies roles to module rows. The module declares no custom fields.
 
@@ -408,7 +412,7 @@ Generate rules, carried from the DocForge PRD (D2, D3, D5):
 - Nothing ships with an unresolved token. Generate is refused while any token is unresolved and unfilled, or any manual value is blank, and the response names each template and token.
 - One run is all or nothing. The module renders every output in memory, stages every upload, and publishes them with one `bulkFile` call. Any failure before that call publishes nothing; staged uploads are left to the core's staging expiry and never published.
 - Every run makes new files and never touches earlier ones.
-- Each output: matter set, no contact, arrival name `<template-slug>-<YYYY-MM-DD>.docx`, `attorney_only` from the template, `shared_with_client` false. Right after publish the module marks each one draft and, when the template has a category hint and `doc_tender:read` is approved, sets that category with `updateFileMetadata`.
+- Each output: matter set, no contact, arrival name `<template-slug>-<YYYY-MM-DD>.docx`, `shared_with_client` false. The module sends no `attorney_only`, so a client on the matter can open a draft only after someone at the firm turns on Share with Client. Right after publish the module marks each one draft and, when the template has a category hint and `doc_tender:read` is approved, sets that category with `updateFileMetadata`.
 - With output `docx_and_pdf` and `editor:run` approved, the module calls `convertFile` for each output after publish. A conversion failure leaves the DOCX published and the run `pdf_failed`, with a Retry PDF button on the run.
 - After the outputs publish, the module writes one timeline event: action `documents.generated`, record_type `matter`, the matter id, summary "Generated 3 documents from package Estate plan" or "Generated Motion to withdraw from template", client_visible false. A failed run writes no event.
 - The run row records outcome, file count, the token names filled by hand and an error report. Typed values are never stored anywhere: not in module tables, logs or events.
@@ -419,7 +423,7 @@ Acceptance:
 - **MOD-DOC-15** With `{{school_name}}` unfilled, Generate returns 422 naming the template and `school_name`; no file is published, no event is written and the run is `failed`.
 - **MOD-DOC-16** A blank manual value is refused. After a run with "Testvalue-7731" typed for `school_name`, no module table, module log line or core event row contains that string.
 - **MOD-DOC-17** With two client parties, the page requires a choice and the chosen client's name fills `client_full_name`.
-- **MOD-DOC-18** A single-template run publishes one DOCX on the matter with status draft, origin firm, `shared_with_client` false, `attorney_only` from the template, source `documents`, and a `generated_files` row; `listFile?matter_id=…&include=documents.generated` returns the template id on it.
+- **MOD-DOC-18** A single-template run publishes one DOCX on the matter with status draft, origin firm, `shared_with_client` false, `attorney_only` not sent, source `documents`, and a `generated_files` row; `listFile?matter_id=…&include=documents.generated` returns the template id on it.
 - **MOD-DOC-19** Generating the same template twice makes two files; the first file's versions are unchanged.
 - **MOD-DOC-20** One successful run writes exactly one `documents.generated` event on the matter timeline.
 - **MOD-DOC-21** With `docx_and_pdf`, a run makes a PDF file linked to its DOCX by `conversion_of`. With the converter made to fail in the test, the run is `pdf_failed`, the DOCX stays, and Retry PDF then makes the PDF.

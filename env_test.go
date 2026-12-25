@@ -112,6 +112,14 @@ func openDB(t *testing.T) string {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvThrough(t, "")
+}
+
+// newEnvThrough is newEnv with the module's schema as an older install has it: only the
+// migrations up to and including last are applied ("" applies them all). A test then
+// applies the later ones with migrate, as an update does.
+func newEnvThrough(t *testing.T, last string) *env {
+	t.Helper()
 	base := openDB(t)
 	coreDB, err := sql.Open("pgx", base)
 	if err != nil {
@@ -143,6 +151,9 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	for _, n := range migs {
+		if last != "" && n > last {
+			continue
+		}
 		if _, err := conn.ExecContext(context.Background(), string(files[n])); err != nil {
 			t.Fatalf("%s: %v", n, err)
 		}
@@ -306,6 +317,30 @@ func (e *env) want(r resp, status int) {
 	e.t.Helper()
 	if r.Status != status {
 		e.t.Fatalf("status %d, want %d: %s", r.Status, status, r.Body)
+	}
+}
+
+// migrate applies one of the package's migrations to the module's schema.
+func (e *env) migrate(name string) {
+	e.t.Helper()
+	files, err := Files()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	b, ok := files[name]
+	if !ok {
+		e.t.Fatalf("the package has no %s", name)
+	}
+	conn, err := e.coreDB.Conn(context.Background())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(context.Background(), `SET search_path TO mod_documents`); err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(context.Background(), string(b)); err != nil {
+		e.t.Fatalf("%s: %v", name, err)
 	}
 }
 

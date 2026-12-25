@@ -72,6 +72,7 @@ func (e *env) fileText(fileID string) string {
 func TestPGDocumentsGenerate(t *testing.T) {
 	e := newEnv(t)
 	tok := e.tok(e.attorney)
+	// An older caller still sends attorney_only with the template. It is ignored.
 	tm := e.uploadTemplate(tok, "School letter", makeDOCX(t, para("Dear {{client_full_name}},")+para("Re: {{school_name}}")+para("{{document_title}}"), nil),
 		map[string]string{"attorney_only": "true"})
 
@@ -108,7 +109,7 @@ func TestPGDocumentsGenerate(t *testing.T) {
 	// 18: the draft's core fields and include=documents.generated.
 	f, _ := e.core.File(run.FileIDs[0])
 	if f.MatterID == nil || *f.MatterID != e.matter.ID || f.ContactID != nil || f.Status == nil || *f.Status != "draft" || f.Origin != "firm" ||
-		f.SharedWithClient || !f.AttorneyOnly || f.Source != "documents" || f.Name != "school-letter-2026-11-12.docx" {
+		f.SharedWithClient || f.AttorneyOnly || f.Source != "documents" || f.Name != "school-letter-2026-11-12.docx" {
 		t.Fatalf("draft: %+v", f)
 	}
 	st, body := e.core.Call(http.MethodGet, "/api/v1/files?matter_id="+e.matter.ID+"&include=documents.generated", tok, nil)
@@ -383,4 +384,93 @@ func TestPGDocumentsRetryPDFLiveTrash(t *testing.T) {
 		t.Fatalf("restored draft got no PDF: %+v", run)
 	}
 	e.assertLinked(run.PDFFileIDs[0], fid)
+}
+
+// A template that carried the firm-only mark before migration 0009 still loads, edits
+// and generates after it. The template API neither returns nor accepts attorney_only,
+// the page shows no firm-only control, and the draft is published unshared without the
+// module sending attorney_only.
+func TestPGDocumentsTemplateFirmOnlyMarkRemoved(t *testing.T) {
+	const before, drop = "migrations/0008_contract_requests.sql", "migrations/0009_drop_template_attorney_only.sql"
+	column := `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'mod_documents' AND table_name = 'templates' AND column_name = 'attorney_only'`
+	e := newEnvThrough(t, before)
+	tok := e.tok(e.attorney)
+	if e.count(column) != 1 {
+		t.Fatal("the older schema has no templates.attorney_only")
+	}
+	tm := e.uploadTemplate(tok, "Marked letter", makeDOCX(t, para("Dear {{client_full_name}},")+para("{{document_title}}"), nil), nil)
+	if _, err := e.db.Exec(`UPDATE templates SET attorney_only = true WHERE id = $1`, tm.ID); err != nil {
+		t.Fatal(err)
+	}
+	if e.count(`SELECT count(*) FROM templates WHERE id = $1 AND attorney_only`, tm.ID) != 1 {
+		t.Fatal("the template is not marked")
+	}
+
+	e.migrate(drop)
+	if e.count(column) != 0 {
+		t.Fatal("templates.attorney_only is still there after 0009")
+	}
+
+	// It loads: on its own, in the library, and on the pages, with no firm-only control.
+	r := e.do(http.MethodGet, "/api/templates/"+tm.ID, tok, nil)
+	e.want(r, http.StatusOK)
+	var got Template
+	r.json(t, &got)
+	if got.ID != tm.ID || got.Name != "Marked letter" || got.Status != "active" || strings.Contains(r.str(), "attorney_only") {
+		t.Fatalf("template after 0009: %s", r.Body)
+	}
+	r = e.do(http.MethodGet, "/api/library", tok, nil)
+	e.want(r, http.StatusOK)
+	if !strings.Contains(r.str(), tm.ID) || strings.Contains(r.str(), "attorney_only") {
+		t.Fatalf("library after 0009: %s", r.Body)
+	}
+	for _, p := range []string{"/templates", "/templates/" + tm.ID, "/templates/new"} {
+		pg := e.page(p, tok)
+		e.want(pg, http.StatusOK)
+		if low := strings.ToLower(pg.str()); strings.Contains(low, "firm only") || strings.Contains(low, "attorney_only") {
+			t.Errorf("%s still shows a firm-only control", p)
+		}
+	}
+	if !strings.Contains(e.page("/templates", tok).str(), "Marked letter") {
+		t.Error("the templates page doesn't list the template")
+	}
+
+	// An older caller's attorney_only is ignored on an edit, as JSON and as a form.
+	r = e.do(http.MethodPatch, "/api/templates/"+tm.ID, tok, map[string]any{"description": "Edited", "attorney_only": true})
+	e.want(r, http.StatusOK)
+	if !strings.Contains(r.str(), `"description":"Edited"`) || strings.Contains(r.str(), "attorney_only") {
+		t.Fatalf("edit: %s", r.Body)
+	}
+	r = e.do(http.MethodPost, "/api/templates/"+tm.ID, tok, url.Values{"name": {"Marked letter"}, "description": {"Edited twice"}, "attorney_only": {"true"}})
+	e.want(r, http.StatusOK)
+	if !strings.Contains(r.str(), `"description":"Edited twice"`) || strings.Contains(r.str(), "attorney_only") {
+		t.Fatalf("form edit: %s", r.Body)
+	}
+
+	// It generates. The draft is unshared and not firm only, and the module sent the
+	// core shared_with_client false and no attorney_only.
+	r = e.generate(tok, e.matter.ID, map[string]any{"template_id": tm.ID})
+	e.want(r, http.StatusCreated)
+	var run Run
+	r.json(t, &run)
+	if run.Outcome != "succeeded" || run.FileCount != 1 {
+		t.Fatalf("run: %+v", run)
+	}
+	f, _ := e.core.File(run.FileIDs[0])
+	if f.MatterID == nil || *f.MatterID != e.matter.ID || f.SharedWithClient || f.AttorneyOnly || f.Source != "documents" {
+		t.Fatalf("draft: %+v", f)
+	}
+	if !strings.Contains(e.fileText(f.ID), "Dear Avery Sample,") {
+		t.Fatalf("draft text: %q", e.fileText(f.ID))
+	}
+	if len(e.core.BulkItems) != 1 {
+		t.Fatalf("%d items published", len(e.core.BulkItems))
+	}
+	item := e.core.BulkItems[0]
+	if _, sent := item["attorney_only"]; sent {
+		t.Errorf("the module sent attorney_only: %v", item)
+	}
+	if shared, sent := item["shared_with_client"]; !sent || shared != false {
+		t.Errorf("the module didn't send shared_with_client false: %v", item)
+	}
 }

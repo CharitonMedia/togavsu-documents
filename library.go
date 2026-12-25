@@ -28,7 +28,6 @@ type Template struct {
 	Description     string            `json:"description"`
 	BodyFileID      string            `json:"body_file_id"`
 	Output          string            `json:"output"`
-	AttorneyOnly    bool              `json:"attorney_only"`
 	CategoryID      string            `json:"category_id,omitempty"`
 	Status          string            `json:"status"`
 	PracticeAreaIDs []string          `json:"practice_area_ids"`
@@ -117,7 +116,7 @@ func scanTemplate(row interface{ Scan(...any) error }) (Template, error) {
 	var t Template
 	var topics []string
 	var cat sql.NullString
-	err := row.Scan(&t.ID, &t.Slug, &t.Name, &t.DocClass, textArray(&topics), &t.Description, &t.BodyFileID, &t.Output, &t.AttorneyOnly, &cat, &t.Status, &t.CreatedAt, &t.UpdatedAt)
+	err := row.Scan(&t.ID, &t.Slug, &t.Name, &t.DocClass, textArray(&topics), &t.Description, &t.BodyFileID, &t.Output, &cat, &t.Status, &t.CreatedAt, &t.UpdatedAt)
 	t.Topics = topics
 	if t.Topics == nil {
 		t.Topics = []string{}
@@ -126,7 +125,7 @@ func scanTemplate(row interface{ Scan(...any) error }) (Template, error) {
 	return t, err
 }
 
-const templateCols = `id, slug, name, doc_class, topics, description, body_file_id, output, attorney_only, category_id, status, created_at, updated_at`
+const templateCols = `id, slug, name, doc_class, topics, description, body_file_id, output, category_id, status, created_at, updated_at`
 
 func (s *Server) template(ctx context.Context, id string) (Template, error) {
 	t, err := scanTemplate(s.c.DB.QueryRowContext(ctx, `SELECT `+templateCols+` FROM templates WHERE id = $1`, id))
@@ -442,7 +441,6 @@ type templateInput struct {
 	Topics          []string `json:"topics"`
 	Description     string   `json:"description"`
 	Output          string   `json:"output" enum:"docx,docx_and_pdf"`
-	AttorneyOnly    bool     `json:"attorney_only"`
 	CategoryID      string   `json:"category_id"`
 	PracticeAreaIDs []string `json:"practice_area_ids"`
 }
@@ -632,15 +630,15 @@ func (s *Server) newTemplate(r *http.Request, v viewer, in templateInput) (Templ
 		return Template{}, err
 	}
 	t := Template{ID: s.id(), Slug: slug, Name: in.Name, DocClass: in.DocClass, Topics: cleanTopics(in.Topics), Description: in.Description,
-		BodyFileID: f.ID, Output: in.Output, AttorneyOnly: in.AttorneyOnly, CategoryID: in.CategoryID, Status: statusActive,
+		BodyFileID: f.ID, Output: in.Output, CategoryID: in.CategoryID, Status: statusActive,
 		CreatedAt: s.now(), UpdatedAt: s.now()}
 	tx, err := s.c.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return t, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO templates (`+templateCols+`, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, ''), $11, $12, $13, $14)`,
-		t.ID, t.Slug, t.Name, t.DocClass, t.Topics, t.Description, t.BodyFileID, t.Output, t.AttorneyOnly, t.CategoryID, t.Status, t.CreatedAt, t.UpdatedAt, v.UserID); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO templates (`+templateCols+`, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, $11, $12, $13)`,
+		t.ID, t.Slug, t.Name, t.DocClass, t.Topics, t.Description, t.BodyFileID, t.Output, t.CategoryID, t.Status, t.CreatedAt, t.UpdatedAt, v.UserID); err != nil {
 		return t, err
 	}
 	if err := setAreas(ctx, tx, "template_practice_areas", "template_id", t.ID, in.PracticeAreaIDs); err != nil {
@@ -706,11 +704,7 @@ func (s *Server) updateTemplate(w http.ResponseWriter, r *http.Request, v viewer
 		return
 	}
 	in := templateInput{Name: t.Name, DocClass: t.DocClass, Topics: t.Topics, Description: t.Description, Output: t.Output,
-		AttorneyOnly: t.AttorneyOnly, CategoryID: t.CategoryID, PracticeAreaIDs: t.PracticeAreaIDs}
-	if r.Header.Get("Content-Type") != "application/json" {
-		// A form sends every field; an unticked box is absent, so it reads as false.
-		in.AttorneyOnly = false
-	}
+		CategoryID: t.CategoryID, PracticeAreaIDs: t.PracticeAreaIDs}
 	if err := bind(r, &in); err != nil {
 		s.fail(w, r, err)
 		return
@@ -735,8 +729,8 @@ func (s *Server) updateTemplate(w http.ResponseWriter, r *http.Request, v viewer
 		return
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE templates SET name = $2, doc_class = $3, topics = $4, description = $5, output = $6, attorney_only = $7,
-category_id = NULLIF($8, ''), updated_at = $9 WHERE id = $1`, t.ID, in.Name, in.DocClass, cleanTopics(in.Topics), in.Description, in.Output, in.AttorneyOnly, in.CategoryID, s.now()); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE templates SET name = $2, doc_class = $3, topics = $4, description = $5, output = $6,
+category_id = NULLIF($7, ''), updated_at = $8 WHERE id = $1`, t.ID, in.Name, in.DocClass, cleanTopics(in.Topics), in.Description, in.Output, in.CategoryID, s.now()); err != nil {
 		s.fail(w, r, err)
 		return
 	}
