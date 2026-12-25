@@ -209,7 +209,11 @@ func TestMODDOC40ContractLinkAndSender(t *testing.T) {
 		k.want(k.decide("contracts:provide"), http.StatusOK)
 		k.consumer()
 		r := k.link()
-		if r.Code == http.StatusCreated || !strings.Contains(r.Body, "contracts:provide") {
+		// The core names the provider and its missing permission in plain words.
+		var refused struct{ Code, Field, Message string }
+		k.decode(r, &refused)
+		if r.Code != http.StatusBadRequest || refused.Code != "validation" || refused.Field != "provider_id" ||
+			!strings.Contains(refused.Message, "needs its permission to provide services approved first") {
 			t.Fatalf("link without contracts:provide: %d %s", r.Code, r.Body)
 		}
 		// Nothing else in Documents changes without the permission.
