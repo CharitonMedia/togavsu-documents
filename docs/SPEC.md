@@ -558,7 +558,7 @@ Failure cases are part of each test: refused upload, unresolved token, refused c
 ```
 modules/documents/
   README.md                 what it does; build, sign, install (as matter-clock's README)
-  Dockerfile                golang build stage, distroless static runtime, ENTRYPOINT ["/documents","serve"]
+  Dockerfile                Ubuntu 26.04 build stage with the pinned Go tarball, scratch runtime, ENTRYPOINT ["/documents","serve"]
   cmd/documents/main.go     serve and package subcommands, as examples/matter-clock/cmd
   documents.go              ID, embedded package files, Files, Archive, Build, SignFile, Config, New, Handler
   api.go                    core API client with module token and context token

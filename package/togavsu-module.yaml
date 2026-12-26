@@ -2,7 +2,7 @@
 # saves each result as a draft file on that matter.
 id: documents
 name: Documents and templates
-version: "1.2.0"
+version: "1.2.1"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-documents
 license: Same as Togavsu
