@@ -350,7 +350,7 @@ func TestPGDocumentsPagesDraw(t *testing.T) {
 		if rt.Page || rt.Path == "/api/openapi.json" || rt.Path == "/api/{$}" {
 			continue
 		}
-		if _, ok := doc.Paths[Prefix+rt.Path][strings.ToLower(rt.Method)]; !ok {
+		if _, ok := doc.Paths[rt.Path][strings.ToLower(rt.Method)]; !ok {
 			t.Errorf("OpenAPI lacks %s %s", rt.Method, rt.Path)
 		}
 	}

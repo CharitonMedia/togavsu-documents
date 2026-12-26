@@ -389,9 +389,9 @@ func TestPGOpenAPIListsValueEndpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, methods := range map[string][]string{
-		Prefix + "/api/templates/{id}/questions": {"get", "post"},
-		Prefix + "/api/packages/{id}/questions":  {"get", "post"},
-		Prefix + "/api/templates/{id}/test":      {"post"},
+		"/api/templates/{id}/questions": {"get", "post"},
+		"/api/packages/{id}/questions":  {"get", "post"},
+		"/api/templates/{id}/test":      {"post"},
 	} {
 		for _, m := range methods {
 			if _, ok := doc.Paths[path][m]; !ok {
