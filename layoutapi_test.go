@@ -337,7 +337,7 @@ func TestLayoutAPIPassesIdempotencyKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, ops := range spec.Paths {
-		if !strings.HasPrefix(path, Prefix+"/api/layouts/") {
+		if !strings.HasPrefix(path, "/api/layouts/") {
 			continue
 		}
 		for method, op := range ops {
@@ -347,7 +347,7 @@ func TestLayoutAPIPassesIdempotencyKey(t *testing.T) {
 			}
 		}
 	}
-	if roles := spec.Paths[Prefix+"/api/layouts/{page}/role-layout"]["post"].Roles; !slices.Equal(roles, []string{"admin"}) {
+	if roles := spec.Paths["/api/layouts/{page}/role-layout"]["post"].Roles; !slices.Equal(roles, []string{"admin"}) {
 		t.Fatalf("role-layout x-roles %v", roles)
 	}
 }

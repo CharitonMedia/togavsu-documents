@@ -122,13 +122,21 @@ func hasBody(method string) bool {
 
 // openapi describes every JSON endpoint. Each takes the context token in the
 // X-Togavsu-Context-Token header (or ?context=) and answers JSON.
+//
+// The paths are module-relative, under the /m/documents frame the core serves the
+// module at: the core's dispatcher lists each operation as an /mcp tool and prepends
+// /m/{module} to the document's path itself, then its frame strips that one prefix
+// before the call reaches the module. A path that already carried the prefix would
+// be doubled, and the module's mux would answer a bare 404 instead of the endpoint.
+// The servers entry keeps the document readable on its own: the full address of an
+// operation is servers[0].url + the path.
 func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 	paths := map[string]map[string]any{}
 	for _, rt := range s.routes() {
 		if rt.Page || !strings.HasPrefix(rt.Path, "/api/") || rt.Path == "/api/{$}" || rt.Path == "/api/openapi.json" {
 			continue
 		}
-		p := Prefix + rt.Path
+		p := rt.Path
 		if paths[p] == nil {
 			paths[p] = map[string]any{}
 		}
@@ -167,6 +175,7 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"openapi": "3.1.0",
 		"info":    map[string]string{"title": "Togavsu Documents and templates", "version": Version},
+		"servers": []map[string]string{{"url": Prefix}},
 		"components": map[string]any{"securitySchemes": map[string]any{"context": map[string]string{
 			"type": "apiKey", "in": "header", "name": "X-Togavsu-Context-Token"}}},
 		"security": []map[string][]string{{"context": {}}},

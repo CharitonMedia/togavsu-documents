@@ -46,7 +46,7 @@ func TestOpenAPIListsEveryEndpoint(t *testing.T) {
 		}
 		listed++
 		key := rt.Method + " " + rt.Path
-		op, ok := paths[Prefix+rt.Path][strings.ToLower(rt.Method)]
+		op, ok := paths[rt.Path][strings.ToLower(rt.Method)]
 		if !ok {
 			t.Errorf("OpenAPI lacks %s", key)
 			continue
@@ -92,6 +92,35 @@ func TestOpenAPIListsEveryEndpoint(t *testing.T) {
 	}
 	if ops != listed {
 		t.Errorf("OpenAPI has %d operations, routes have %d JSON endpoints", ops, listed)
+	}
+}
+
+// The document's paths are module-relative and its servers name the frame: the core's
+// dispatcher prepends /m/{module} to a document path itself, so a path that already
+// carried the prefix would be doubled and the module's mux would answer a bare 404.
+func TestOpenAPIPathsAreModuleRelative(t *testing.T) {
+	s := &Server{}
+	rec := httptest.NewRecorder()
+	s.openapi(rec, httptest.NewRequest(http.MethodGet, "/api/openapi.json", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("openapi: %d", rec.Code)
+	}
+	var doc struct {
+		Servers []struct {
+			URL string `json:"url"`
+		} `json:"servers"`
+		Paths map[string]map[string]map[string]any `json:"paths"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Servers) != 1 || doc.Servers[0].URL != Prefix {
+		t.Errorf("servers = %+v, want one entry at %s", doc.Servers, Prefix)
+	}
+	for p := range doc.Paths {
+		if !strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, Prefix) {
+			t.Errorf("path %s is not module-relative under /api/", p)
+		}
 	}
 }
 
