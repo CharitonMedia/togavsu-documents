@@ -154,6 +154,9 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 				"description": "Sent on to the core: a retry with the same key makes the change once"})
 		}
 		op := map[string]any{"operationId": rt.Op, "summary": rt.Summary, "responses": map[string]any{"200": map[string]string{"description": "JSON"}}}
+		if rt.Op == "createTemplate" || rt.Op == "generateOnMatter" {
+			op["responses"] = map[string]any{"201": map[string]string{"description": "Created"}}
+		}
 		if hasBody(rt.Method) {
 			op["requestBody"] = requestBody(rt)
 		}
