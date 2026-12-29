@@ -238,90 +238,249 @@ help:
   pages:
     - id: overview
       title: Documents and templates
-      keywords: [template, assemble, generate]
+      keywords: [template, assemble, generate, document automation, word template, form letter, template library, precedent, new template, upload template, archive template, component, document assembly, HotDocs]
       covers: [/modules/documents/tabs/templates]
       body: |
-        Keep the firm's templates and components in one library and generate filled drafts on any matter.
+        Documents and templates keeps your firm's Word templates in one library and fills them from a matter. Open **Templates** in the sidebar, under Documents. Admins, attorneys, and staff can use it, and all of them can add and change templates. Accountants can't open it.
 
-        **Where it is:** sidebar, Documents, **Templates**. The **Templates** tab lists active templates, packages, and components. Search by name, topic, description, or practice area, and filter by practice area and document class.
+        The library lists templates, packages (several templates filled together), and components (shared text such as a caption). It starts empty.
 
-        - **New template:** upload a DOCX or start a blank one. A DOCX already on a matter becomes a template through **Version tools > Save as template**. Only DOCX files can be templates. A DOC, ODT, or RTF becomes a DOCX once you open it in the editor and save it; then use **Save as template** on it.
-        - **Edit body** opens the template in the editor. Each body save adds a version; the template page lists them newest first.
-        - **Archive** takes a template, package, or component out of every picker; its file and history stay.
-        - **Attorney profiles** and **Release**, both admin-only, are linked from the Templates tab.
-        - **Customize** at the top of each screen moves, hides, and shows its panels. Each person arranges screens the way they work; only you see your arrangement, and **Save as** keeps it under a name.
+        ### Add a template to the library
 
-        Most of these actions are also JSON endpoints under `/m/documents/api/`, described at `/m/documents/api/openapi.json`; editing a body happens in the editor. See **Agent endpoints**.
+        1. In Word, write the document and put tokens such as `{{client_full_name}}` where Togavsu should fill something in.
+        2. Open **Templates** in the sidebar and click **New template**. To start in Togavsu's editor instead, click **New blank template**.
+        3. Choose the DOCX file and type a **Name**.
+        4. Pick the **Document class**, **Output**, and **Practice areas**. With no practice area ticked, the template shows on every matter.
+        5. Press **Save template**.
+        6. Open it and look at **Check template** and **Test with matter** before anyone relies on it.
+
+        ### Make a template from a document already on a matter
+
+        On the matter, open **Version tools**, pick the file, and click **Save as template**. It copies the current version into the library. Then open the template, press **Edit body**, and replace the client's details with tokens. The matter's file isn't changed.
+
+        Only DOCX files can be templates. For a DOC, ODT, or RTF, open it in the editor and save it, which makes it a DOCX, then use **Save as template**.
+
+        ### Edit, archive, or bring back a template
+
+        Open the template from **Templates**. **Edit body** opens it in the editor, and each save adds a version. **Save details** changes the name, class, topics, output, or practice areas. Drafts already made from it don't change.
+
+        **Archive** takes a template, package, or component out of every list people pick from. Its file and history stay. To bring it back, set the status filter to **Archived**, open it, and press **Unarchive**. There is no delete button. To go back to an older version of a template, restore it from the file's own page in Togavsu.
+
+        ### Find a template
+
+        On **Templates**, type in the search box and press **Search**. It looks at the name, topics, description, and practice area. Narrow the list by practice area, by class (pleading, letter, estate, or other), and by **Active**, **Archived**, or **All**.
+
+        If a template doesn't show when you make a document on a matter, it may be archived, or limited to a practice area the matter doesn't have.
+
+        ### Free a trashed file so it can be deleted for good
+
+        Togavsu can't purge a trashed file while this module still points to it. An admin opens **Templates** and clicks **Release trashed files**, then presses **Release** beside the file. For a template's or component's file, type its name to confirm. That deletes the template or component from the library for good. Documents already made from it stay.
+
+        ### Settings for documents and templates
+
+        An admin changes these on the Documents and templates card under [Administrative > Modules and marketplace](/admin?tab=modules): **Output for new templates**, **Most templates in one package** (25 by default), **Zip layout**, and **Days of generated drafts the widget shows** (30 by default).
+
+        ### Arrange the document screens
+
+        Click **Customize** at the top of a screen to move, hide, or show its panels, then **Done**. Only you see your arrangement, and **Save as** keeps it under a name. If a list or button is missing, look under Hidden panels.
+    - id: packages
+      title: Packages of several documents
+      keywords: [package, document set, estate plan package, bundle, several documents at once, packet, forms packet, template order, will package, new package]
+      covers: []
+      body: |
+        A package is a list of templates filled together from one form, such as every document in an estate plan. Togavsu makes all of its documents or none of them.
+
+        ### Make a package
+
+        1. Open **Templates** in the sidebar.
+        2. Under **Packages**, open **New package**.
+        3. Type a **Name** and a **Description**.
+        4. Tick the templates to include, and the practice areas it's for. With none ticked, it shows on every matter.
+        5. Press **Save package**.
+
+        A package can hold up to 25 templates by default, and each one once. An admin can change that limit.
+
+        ### Change which templates are in a package
+
+        Open the package from **Templates**. In **Details**, the field **Templates in order (ids, comma separated)** sets which templates it has and their order. The **Templates** panel on the same page lists each template's id to copy. Press **Save**.
+
+        If a template in the package is archived, the package can't be used: the message names the template. Unarchive it, or take it out of the package. The same goes for a slot that isn't mapped to a component.
+
+        ### Ask questions once for the whole package
+
+        On the package page, use **Questions** to add questions that every template in it can read. The package's questions come first on the form, then each template's own. A name asked twice is asked once, so use the same question name in each template that needs the answer.
     - id: tokens
       title: Template tokens and slots
-      keywords: [token, merge field, slot, component]
+      keywords: [token, merge field, slot, component, mail merge, field codes, client name field, caption, conditional text, if statement, repeat, custom field, placeholder, questions, today's date, loop, signature block]
       covers: [/modules/documents/tabs/templates]
       body: |
-        Tokens such as {{client_full_name}} fill from the matter, its parties, and the firm; slots pull in a shared component.
+        A token is a lower-case name in double braces, such as `{{client_full_name}}`. Togavsu fills the ones it knows from the matter, its parties, the firm, and the responsible attorney. Any other token becomes a blank you type on the form.
 
-        **Where it is:** **Templates**, open a template, **Check template**.
+        ### Tokens Togavsu fills by itself
 
-        - A token is a lower-case name in double braces: `{{matter_number}}`, `{{client_full_name}}`, `{{firm_name}}`, `{{attorney_bar_number}}`, `{{today_long}}`, `{{filing_date_long}}`, `{{matter_cf_<key>}}`, and `{{client_cf_<key>}}`.
-        - Any other token is a manual fill: you type it on the assemble form. Generate is refused while any token is blank.
-        - A slot is a paragraph holding only `{{slot:caption}}`. Map each slot to a component (caption, signature block, certificate of service, letterhead). A component can't hold pictures, hyperlinks, footnotes, endnotes, comments, numbered lists, or other linked parts.
-        - **Check template** lists the tokens it found (known or manual), the names and blocks the template uses with the paragraph where each one is, the slots, and any problem.
-        - Records also come as objects, such as `{{ matter.opened_on }}`, `{{ client.email }}`, `{{ parties_by_role.child }}`, `{{ attorney.bar_number }}`, `{{ firm.name }}`, `{{ today }}` and `{{ served_party.address }}`. Dates are written YYYY-MM-DD. A field you aren't allowed to read is left out, and generation stops and names it.
-        - **Questions:** add them on the template or package page. A template reads an answer as `{{ answers.name }}`. To repeat paragraphs once per entry of a repeating group, put `{% for child in answers.children %}` and `{% endfor %}` each alone in a paragraph around them.
-        - **Conditional text:** put `{% if answers.has_trust %}` and `{% endif %}` each alone in a paragraph to keep or drop the paragraphs, tables and pictures between them. Inside one paragraph, `{% if %}` and `{% endif %}` keep or drop words. A table row holding only a `{% for %}`, `{% if %}`, `{% endfor %}` or `{% endif %}` tag repeats or drops the rows between. A block starts and ends in the same place: the body, one table cell, one note, or a header or footer.
-        - A paragraph whose values all come out empty is dropped. A paragraph you left empty on purpose stays.
-        - Uploading or saving a template with a tag the engine can't read, such as a macro or an unclosed `{% if %}`, is refused with every problem listed by tag and paragraph.
-        - **Test with matter** on the template page fills the template from a matter you pick and gives you a preview DOCX. Nothing is filed or saved.
+        - Matter: `{{matter_number}}`, `{{matter_name}}`, `{{matter_case_number}}`, `{{matter_court}}`, `{{matter_county}}`, `{{matter_client_position}}`
+        - Client: `{{client_full_name}}`, `{{client_first_name}}`, `{{client_last_name}}`, `{{client_also_known_as}}`, `{{client_address_line_1}}`, `{{client_address_line_2}}`, `{{client_city}}`, `{{client_state}}`, `{{client_zip}}`
+        - Other parties: `{{opposing_party_full_name}}`, `{{opposing_party_role}}`, `{{served_party_name}}`, `{{served_party_address}}`
+        - Firm: `{{firm_name}}`, `{{firm_address}}`, `{{firm_phone}}`, `{{firm_email}}`, `{{firm_website}}`
+        - Attorney: `{{attorney_name}}`, `{{attorney_last_name}}`, `{{attorney_bar_number}}`, `{{attorney_bar_state}}`, `{{attorney_signature_line}}`, `{{attorney_courtesy_name}}`, `{{attorney_for_role}}`
+        - Document: `{{document_title}}`, `{{today_long}}`, `{{filing_date_long}}`
+
+        A custom field works as `{{matter_cf_<key>}}` or `{{client_cf_<key>}}`, with the field's key in place of `<key>`. No token fills a Social Security number.
+
+        ### Use fields in the longer dotted form
+
+        A template can also read whole records, such as `{{ matter.opened_on }}`, `{{ client.email }}`, `{{ client.phone }}`, `{{ parties_by_role.child }}`, `{{ attorney.bar_number }}`, `{{ firm.name }}`, `{{ today }}`, and `{{ served_party.address }}`. These dates print as YYYY-MM-DD, so use `{{today_long}}` or `{{filing_date_long}}` for a date in words.
+
+        If you aren't allowed to read a field, it's left out, and making the document stops and names it.
+
+        ### Put a caption or signature block in many templates
+
+        1. On **Templates**, open **New component**. Give it a name, a kind (caption, signature, certificate, letterhead, or other), and a DOCX, then press **Save component**.
+        2. In each template, put a slot such as `{{slot:caption}}` alone in its own paragraph.
+        3. Open the template and find **Slots** under **Check template**. Pick the component for each slot and press **Save slots**.
+
+        Change the component once, and every document made after that uses it. A component can't hold pictures, hyperlinks, footnotes, endnotes, comments, or numbered lists. The error names what to take out.
+
+        ### Ask a question when someone makes a document
+
+        On the template's page, find **Questions**. Give each one a name, a type, and a label, tick **Required** if it must be answered, and press **Save questions**. In the template, read the answer as `{{ answers.name }}`, with your question's name after the dot.
+
+        Under **Only when**, a question can show only when another has a certain answer. To ask for a list, such as each child, type the group's name under **In group**. To remove a question, tick **Remove** and save. Answers are used for that one document and never stored.
+
+        ### Keep or drop text with if
+
+        Put `{% if answers.has_trust %}` and `{% endif %}` each alone in a paragraph. The paragraphs, tables, and pictures between them stay only when the answer is yes. Inside one paragraph, the same two tags keep or drop words.
+
+        A block must start and end in the same place: the body, one table cell, one note, or a header or footer. A paragraph whose values all come out empty is dropped by itself. A paragraph you left empty on purpose stays.
+
+        ### Repeat text for each child or party
+
+        Put `{% for child in answers.children %}` and `{% endfor %}` each alone in a paragraph, around the text to repeat. Here `children` is the name of a repeating group in the template's questions. To repeat table rows, put each tag alone in its own table row, above and below the row to repeat.
+
+        ### Check that a template works
+
+        Open the template. **Check template** lists the tokens filled from records, the ones someone must type, where each name is used, its slots, and any problem. Look for a name you meant to be filled that shows as typed: it's probably misspelled.
+
+        **Test with matter** fills the template from a matter you pick. Press **Make preview** to get a DOCX to look at. Nothing is filed or saved.
+
+        If saving a template is refused, the message lists each tag Togavsu can't read and its paragraph, such as an `{% if %}` with no `{% endif %}`. The old version stays until you fix it.
     - id: generate
       title: Generate a document or package
-      keywords: [generate, package, draft]
+      keywords: [generate, package, draft, create a document, make a letter, fill in a template, new document, engagement letter, final, PDF, assemble, token blank, mail merge, retry PDF, document from template]
       covers: [/modules/documents/tabs/matter, documents.drafts, /modules/documents/tabs/drafts]
       body: |
-        Fill one template or a whole package from a matter; the drafts land in that matter's files.
+        Generating fills a template, or a whole package, from one matter. The new files are drafts in that matter's documents. Admins, attorneys, and staff can do it.
 
-        **Where it is:** on a matter, **New from template**; or **Quick create > Document from template**, then pick the matter.
+        ### Make a document from a template
 
-        1. Pick a template or a package. The list shows items for the matter's practice area and items that name none.
-        2. The form shows each token, its value, and where it came from. Type a value for each token it couldn't fill. With two clients on the matter, pick which client fills the client tokens. The template's questions follow the tokens; answers are used for this run only and never stored.
-        3. **Generate** makes new draft files on the matter. A package publishes all of its documents or none of them.
-        4. Find them on **Generated drafts**: **Open in editor**, **Mark final**, or under the **Final** filter, **Mark draft**. With PDF output, a failed PDF shows **Retry PDF** on the run.
+        1. On the matter, click **New from template**. From anywhere else, use Quick create and **Document from template**, then pick the matter.
+        2. Pick a template or a package.
+        3. Check each value in the form and where it came from. Type the ones it couldn't fill, and answer any questions.
+        4. Under **Values to use**, pick a **Served party** or **Filing date** if the document needs one, and press **Refresh values**.
+        5. Press **Generate**.
 
-        Workflows can generate from these templates too, once an admin links the two modules on the Modules page. A document a workflow makes is a draft on the matter like any other, made as the person who ran the step.
+        The drafts go to the matter's documents, and Doc Tender names and files them. Nothing is sent to the client. What you type on the form goes into the document only and isn't stored for next time.
+
+        ### Fix a wrong name or address in a document
+
+        The form shows where each value came from. If a client's name, address, or case number is wrong, fix it on the contact or the matter, not in the document. Then press **Refresh values**, or start again from **New from template**. A document already made doesn't change by itself.
+
+        When a matter has two clients, pick one in **Client who fills the client tokens**. A courtesy name such as "Ms. Avery" is typed on the form unless an admin gave that attorney a courtesy title.
+
+        ### Find, open, and finish a generated draft
+
+        **Generated drafts**, a tab beside **Templates**, lists what was made, newest first. **Open in editor** opens the file to change. **Mark final** changes its status without renaming it. To undo that, click **Final** at the top and press **Mark draft** beside it. You also find each file in the matter's own documents.
+
+        The **Generated drafts** widget on the home screen shows the last 30 days by default. A matter's **Recently generated** panel shows its own runs.
+
+        ### Why nothing was generated
+
+        "Nothing was generated" is followed by the reason, and no file was saved:
+
+        - A token is blank: type a value for it. The message names the template and the token.
+        - "slot caption is not mapped": open the template and pick a component for that slot.
+        - "the matter has more than one client; choose which client fills the client tokens": pick one under **Values to use**.
+        - A template, package, or component is archived: unarchive it, or pick another.
+        - Togavsu names a field you can't read: ask an admin about your access.
+
+        In a package, one problem stops every document, so fix it and press **Generate** again.
+
+        ### Get a PDF with the Word file
+
+        Open the template, set **Output** to **DOCX and PDF**, and press **Save details**. Each run then makes both. If the choice is gray and says "Needs the editor permission", an admin approves that permission on the module's card under [Administrative > Modules and marketplace](/admin?tab=modules).
+
+        If the page says **PDF failed**, the Word draft is still on the matter. Press **Retry PDF** in the matter's **Templates and downloads** tab.
+
+        ### Let a workflow make documents
+
+        Workflows can make documents from these templates once an admin links the two modules on [Administrative > Modules and marketplace](/admin?tab=modules). The result is a draft on the matter like any other, made as the person who ran the step.
     - id: zip
       title: Download files as a zip
-      keywords: [zip, bulk, download]
+      keywords: [zip, bulk, download, download all documents, client file copy, export matter files, whole file, give client their file, all versions, quarantined, folder download]
       covers: [/modules/documents/tabs/matter]
       body: |
-        Download a matter's files, or a folder of them, as one zip, in folders or flat.
+        You can download a matter's files, one folder, or files you pick as one zip file.
 
-        **Where it is:** on a matter, **Download files as zip**, or the **Templates and downloads** tab.
+        ### Download a matter's whole file
 
-        - Choose the whole matter, one folder, or a selection; a status and category filter; current or all versions; Markdown copies on or off; and folders or flat.
-        - When a chosen version is quarantined, choose **Include after confirming** or **Leave them out**.
-        - The zip is named `<matter number>-documents-<date>.zip`. The module keeps a record of every entry, and the matter timeline gets one line.
+        1. On the matter, click **Download files as zip**. It's also on the matter's **Templates and downloads** tab.
+        2. Choose **Whole matter**, **One folder**, or **These files:** and tick them.
+        3. Narrow by **Status** (draft, final, executed, filed, or received) and **Category** if you like.
+        4. Under **Versions**, pick **Current**, or **All** to include old versions.
+        5. Pick **Folders** to keep the matter's folders, or **Flat** for one list.
+        6. Press **Download**.
+
+        The file is named with the matter number and the date. There is no size limit, so a large matter can take a while. The matter's timeline gets one line. If you're giving a client their file, check it first for notes and drafts that shouldn't go.
+
+        ### If the zip asks about quarantined files
+
+        A quarantined version is one Togavsu's file check held back. When one is in your choice, the page lists the files and offers **Include after confirming** or **Leave them out**. Leave them out unless you know the file and trust where it came from.
+
+        "Nothing to download" means no file fits what you picked. Set **Status** and **Category** to **Any** and try again.
     - id: versions
       title: Version notes, compare, and copy
-      keywords: [version, compare, diff, note]
+      keywords: [version, compare, diff, note, redline, old version, track changes, what changed, restore, label, previous draft, copy a file]
       covers: [/modules/documents/tabs/matter]
       body: |
-        Any version of a file can carry a note. **Compare** marks the lines that changed between two versions.
+        Every save of a file keeps the old version. **Version tools** on a matter lets you label versions, see what changed between two, and copy an old one into a new file.
 
-        **Where it is:** on a matter, **Version tools**, then pick a file.
+        ### See what changed between two versions
 
-        - **Note and label:** one note and a label (sent, signed, filed, reviewed, or other) per version.
-        - **Compare:** pick two versions; added and removed lines are marked. A version without a Markdown copy shows "Markdown copy not ready".
-        - **Copy as new file:** copies one version into a new file on the matter, named "<name> (from v<n>)".
-        - **Save as template:** copies the current version into the template library.
+        1. On the matter, click **Version tools** and pick the file.
+        2. Under **Compare versions**, pick the two versions and press **Compare**.
+
+        Lines that were added start with a plus sign, and lines that were removed start with a minus sign. The comparison reads text only, so it doesn't show changes in layout, fonts, or pictures. If it says the Markdown copy isn't ready, Doc Tender hasn't read that version yet. Try again in a few minutes.
+
+        ### Label the version you sent or filed
+
+        On **Version tools**, find the version in the list. Pick a label (sent, signed, filed, reviewed, or other), type a note such as who got it, and press **Save**. Each version has one label and one note. You can change them later.
+
+        ### Work from an old version of a file
+
+        On **Version tools**, press **Copy as new file** beside the version. The matter gets a new file named after the old one, such as "Motion (from v2)". The original file and its versions stay as they are. The copy isn't shared with the client, even if the original is.
+
+        To put an old version back as the current one instead, restore it from the file's own page in Togavsu.
     - id: attorneys
       title: Attorney profiles
-      keywords: [bar number, signature]
+      keywords: [bar number, signature, signature block, bar state, attorney info, courtesy title, signature line, lawyer details, attorney name wrong, state bar]
       covers: [/modules/documents/tabs/templates]
       body: |
-        Admins keep each attorney's bar number, bar state, courtesy title, and signature line for signature blocks.
+        Attorney profiles hold what the attorney tokens in templates fill in: bar number, bar state, courtesy title, and signature line.
 
-        **Where it is:** **Templates > Attorney profiles** (admins only).
+        ### Add an attorney's bar number for templates
 
-        - These four fill the `{{attorney_bar_number}}`, `{{attorney_bar_state}}`, `{{attorney_courtesy_name}}`, and `{{attorney_signature_line}}` tokens.
-        - The courtesy title is only what you type. With none, staff type the title and last name, such as "Ms. Avery," on the assemble form.
+        1. As an admin, open **Templates** in the sidebar and click **Attorney profiles**.
+        2. Find the attorney. The list has the firm's active attorneys.
+        3. Fill in **Bar number**, **Bar state** (two letters), **Courtesy title**, and **Signature line**.
+        4. Press **Save** on that attorney's row.
+
+        These fill `{{attorney_bar_number}}`, `{{attorney_bar_state}}`, `{{attorney_courtesy_name}}`, and `{{attorney_signature_line}}`. Only admins can open this page.
+
+        ### Which attorney a document uses
+
+        A document uses the matter's responsible attorney. If the wrong name or bar number comes out, change the responsible attorney on the matter. If the attorney isn't in the profiles list, an admin checks that the person has the attorney role and is active.
+
+        The courtesy title is only what an admin types, such as Ms. or Mr. With none, whoever makes the document types the title and last name on the form.
     - id: agents
       title: Agent endpoints
       keywords: [api, agent, openapi]
