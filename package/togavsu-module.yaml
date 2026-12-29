@@ -325,7 +325,7 @@ help:
         - Attorney: `{{attorney_name}}`, `{{attorney_last_name}}`, `{{attorney_bar_number}}`, `{{attorney_bar_state}}`, `{{attorney_signature_line}}`, `{{attorney_courtesy_name}}`, `{{attorney_for_role}}`
         - Document: `{{document_title}}`, `{{today_long}}`, `{{filing_date_long}}`
 
-        A custom field works as `{{matter_cf_<key>}}` or `{{client_cf_<key>}}`, with the field's key in place of `<key>`. No token fills a Social Security number.
+        A custom field works as `{{matter_cf_<key>}}` or `{{client_cf_<key>}}`, with the field's key in place of `<key>`. None of the ready-made tokens fills a Social Security number. `{{client.identifier}}` can, for a person or company whose number is on the contact, if you may see that number. If you may not see it, a document that needs it isn't made.
 
         ### Use fields in the longer dotted form
 
